@@ -1,0 +1,467 @@
+"""One interface for a host application, two backends, and a dual mode that checks one against the other.
+
+    backend = make_backend()                      # from OPENCARI_MODE: ours | faa | dual (default dual)
+    ans = backend.point(PointRequest(lat=45, lon=-70, alt_ft=37000, year=2026, month=3))
+    ans.value, ans.unit, ans.source                # microSv/h, 'ours'
+
+Modes
+  ours   our engine only (opencari.Engine)
+  faa    the FAA executable only (opencari.faabin), slow (seconds per call), for checks
+  dual   our engine answers; the FAA executable is run as well (synchronously, or in a
+         background thread that batches points) and every answer is compared; a comparison
+         whose relative difference exceeds the tolerance is recorded as the tuple
+         (ours, faa, conditions) in the discrepancy store for later study.
+
+The store is a SQLite file (OPENCARI_STORE, default ./opencari-discrepancies.sqlite) with the
+tables `discrepancies` (one row per out-of-tolerance comparison) and `stats` (counts per day).
+`DualBackend.sample` keeps only one in N comparisons when the FAA side would be too slow.
+"""
+from __future__ import annotations
+
+import dataclasses
+import datetime as dt
+import json
+import os
+import pathlib
+import queue
+import sqlite3
+import threading
+import time
+from typing import Optional
+
+from . import __version__
+from .engine import Engine, Overrides, Result
+from . import faabin
+from . import flight as fl
+
+DEFAULT_TOLERANCE = 0.02        # 2 % relative; the engine's own validation is within 0.2 % at cruise
+FAA_FIRST_MONTH = (1958, 1)     # the program has no solar modulation before this: no reference for earlier dates
+
+
+@dataclasses.dataclass
+class PointRequest:
+    lat: float
+    lon: float
+    year: int
+    month: int
+    day: int = 0
+    hour: int = 0                      # CARI hour code (0 average, 1..24 = UT hour + 1)
+    alt_ft: Optional[float] = None
+    alt_km: Optional[float] = None
+    depth: Optional[float] = None      # g/cm2
+    quantity: str = 'E103'
+    particle: int = 0
+    kp: Optional[float] = None
+    rv: Optional[float] = None
+    forbush: Optional[float] = None
+
+    def conditions(self) -> dict:
+        return {k: v for k, v in dataclasses.asdict(self).items() if v is not None}
+
+    def has_reference(self) -> bool:
+        """Whether the FAA program can answer this request (dates from 1958/01)."""
+        return (self.year, max(self.month, 1)) >= FAA_FIRST_MONTH
+
+    def faa_point(self) -> faabin.FaaPoint:
+        if self.alt_ft is not None:
+            unit, alt = 'F', self.alt_ft
+        elif self.alt_km is not None:
+            unit, alt = 'K', self.alt_km
+        elif self.depth is not None:
+            unit, alt = 'G', self.depth
+        else:
+            raise ValueError('one of alt_ft, alt_km, depth is required')
+        return faabin.FaaPoint(self.lat, self.lon, alt, unit, self.year, self.month, self.day, self.hour,
+                               self.quantity, self.particle)
+
+
+@dataclasses.dataclass
+class PointAnswer:
+    value: float
+    unit: str
+    quantity: str
+    source: str                        # 'ours' | 'faa'
+    detail: Optional[Result] = None    # our engine's full result when source == 'ours'
+    faa_sigma: Optional[float] = None
+
+
+@dataclasses.dataclass
+class FlightAnswer:
+    dose: float
+    unit: str
+    quantity: str
+    source: str
+    result: Optional[fl.FlightResult] = None
+
+
+# ---------------------------------------------------------------------------------------- backends
+class OursBackend:
+    name = 'ours'
+
+    def __init__(self, data_dir, **engine_kw):
+        self.engine = Engine(data_dir, **engine_kw)
+        self.version = __version__
+
+    def points(self, reqs: list[PointRequest]) -> list[PointAnswer]:
+        out = []
+        for r in reqs:
+            kw = dict(year=r.year, month=r.month, day=r.day, hour=r.hour, quantity=r.quantity, particle=r.particle,
+                      overrides=Overrides(kp=r.kp, rv=r.rv, forbush=r.forbush))
+            if r.alt_ft is not None:
+                res = self.engine.dose_rate(r.lat, r.lon, alt_ft=r.alt_ft, **kw)
+            elif r.alt_km is not None:
+                res = self.engine.dose_rate(r.lat, r.lon, alt_km=r.alt_km, **kw)
+            else:
+                res = self.engine.dose_rate(r.lat, r.lon, depth=r.depth, **kw)
+            out.append(PointAnswer(float(res.value), res.unit, res.quantity, "ours", detail=res))
+        return out
+
+    def point(self, r: PointRequest) -> PointAnswer:
+        return self.points([r])[0]
+
+    def flight(self, prof: fl.Profile, quantity='E103', particle=0, overrides: Overrides | None = None) -> FlightAnswer:
+        res = fl.integrate_profile(self.engine, prof, quantity=quantity, particle=particle, overrides=overrides)
+        return FlightAnswer(float(res.dose), res.unit, res.quantity, 'ours', result=res)
+
+
+class FaaBackend:
+    name = 'faa'
+
+    def __init__(self, run_dir=None):
+        self.bin = faabin.FaaBinary(run_dir)
+        self.version = 'CARI-7A ' + self.bin.version
+
+    def points(self, reqs: list[PointRequest]) -> list[PointAnswer]:
+        # the program's FROMUSER overrides apply to the whole run: group by overrides
+        groups: dict[tuple, list[int]] = {}
+        for i, r in enumerate(reqs):
+            groups.setdefault((r.kp, r.rv, r.forbush), []).append(i)
+        out: list[Optional[PointAnswer]] = [None] * len(reqs)
+        for (kp, rv, forbush), idx in groups.items():
+            res = self.bin.run_points([reqs[i].faa_point() for i in idx], kp=kp, rv=rv, forbush=forbush)
+            for i, x in zip(idx, res):
+                out[i] = (PointAnswer(x.value, x.unit, x.quantity, 'faa', faa_sigma=x.sigma) if x
+                          else PointAnswer(float('nan'), '', reqs[i].quantity, 'faa'))
+        return out  # type: ignore[return-value]
+
+    def point(self, r: PointRequest) -> PointAnswer:
+        return self.points([r])[0]
+
+    def flight(self, prof: fl.Profile, quantity='E103', particle=0, overrides: Overrides | None = None,
+               stride: int = 1) -> FlightAnswer:
+        """DEG-style total from the program: one LOC point per `stride` minutes, mid-minute, summed."""
+        reqs = flight_point_requests(prof, quantity, particle, overrides, stride)
+        ans = self.points(reqs)
+        dose = sum(a.value for a in ans) * stride / 60.0
+        return FlightAnswer(dose, ans[0].unit if ans else '', quantity, 'faa')
+
+
+def flight_point_requests(prof: fl.Profile, quantity, particle, overrides, stride) -> list[PointRequest]:
+    """The sample points of a profile as point requests (same geometry as integrate_profile)."""
+    o = overrides or Overrides()
+    reqs = []
+    for t, lat, lon, alt_ft, (y, m, d, h) in fl.sample_profile(prof, stride):
+        reqs.append(PointRequest(lat, lon, y, m, d, h, alt_ft=alt_ft, quantity=quantity, particle=particle,
+                                 kp=o.kp, rv=o.rv, forbush=o.forbush))
+    return reqs
+
+
+# ------------------------------------------------------------------------------------------- store
+COMPARISON_DAYS = int(os.environ.get('OPENCARI_COMPARISON_DAYS', '30'))   # every comparison is kept this long (table comparisons); discrepancies and stats forever
+VACUUM_DAYS = 7
+
+
+def compact_conditions(cond: dict) -> dict:
+    """The few fields of a comparison worth keeping for 30 days: place, altitude, date, hour, quantity (points);
+    flight name, date, hour, minutes, stride (flights). The full conditions stay with the discrepancies."""
+    if 'waypoints' in cond:                                   # flight
+        wps = cond.get('waypoints') or []
+        return {k: cond[k] for k in ('flight', 'origin', 'destination', 'date', 'quantity', 'stride_min') if cond.get(k) not in (None, '')} | \
+               {'ut_hour': (cond['hour'] - 1) if cond.get('hour') else None, 'minutes': round(wps[-1]['t_min']) if wps else None}
+    out = {k: cond[k] for k in ('lat', 'lon', 'alt_ft', 'alt_km', 'depth', 'quantity', 'particle') if cond.get(k) is not None}
+    out['date'] = f"{cond.get('year', 0):04d}/{cond.get('month', 0):02d}/{cond.get('day', 0):02d}"
+    out['ut_hour'] = (cond['hour'] - 1) if cond.get('hour') else None
+    return out
+
+
+class DiscrepancyStore:
+    """SQLite store of the dual mode: `comparisons` (every comparison, 30 days), `discrepancies` (those above
+    tolerance, kept), `stats` (per-day counts, kept). Writes happen only in the comparison thread; a failed write
+    is counted (`failures`), never raised to a request."""
+
+    def __init__(self, path=None):
+        self.path = pathlib.Path(path or os.environ.get('OPENCARI_STORE', 'opencari-discrepancies.sqlite'))
+        self.lock = threading.Lock()
+        self.failures = 0
+        self.last_failure = ''
+        self.last_maintenance = 0.0
+        with self._conn() as c:
+            c.execute('''CREATE TABLE IF NOT EXISTS discrepancies (
+                id INTEGER PRIMARY KEY, ts TEXT, kind TEXT, ours REAL, faa REAL, rel REAL, tolerance REAL,
+                conditions TEXT, ours_version TEXT, faa_version TEXT)''')
+            c.execute('''CREATE TABLE IF NOT EXISTS stats (
+                day TEXT PRIMARY KEY, compared INTEGER, above INTEGER, sum_abs_rel REAL, max_abs_rel REAL)''')
+            cols = [r[1] for r in c.execute('PRAGMA table_info(stats)')]
+            if 'no_reference' not in cols:          # requests the program cannot answer (before 1958): counted, never a discrepancy
+                c.execute('ALTER TABLE stats ADD COLUMN no_reference INTEGER NOT NULL DEFAULT 0')
+            c.execute('''CREATE TABLE IF NOT EXISTS comparisons (
+                id INTEGER PRIMARY KEY, ts TEXT, kind TEXT, quantity TEXT, ours REAL, faa REAL, rel REAL,
+                conditions TEXT, ours_version TEXT, faa_version TEXT)''')
+            c.execute('CREATE INDEX IF NOT EXISTS comparisons_ts ON comparisons (ts)')
+            c.execute('CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)')
+
+    def _conn(self):
+        return sqlite3.connect(self.path, timeout=5.0)
+
+    def record(self, kind: str, ours: float, faa: float, tolerance: float, conditions: dict,
+               ours_version: str, faa_version: str) -> bool | None:
+        """Store one comparison; True/False = above tolerance or not, None = the write failed (counted)."""
+        rel = (ours / faa - 1.0) if faa else float('inf')
+        above = not (abs(rel) <= tolerance)
+        now = dt.datetime.now(dt.timezone.utc)
+        try:
+            with self.lock, self._conn() as c:
+                day = now.strftime('%Y-%m-%d')
+                row = c.execute('SELECT compared, above, sum_abs_rel, max_abs_rel FROM stats WHERE day=?', (day,)).fetchone()
+                if row:
+                    c.execute('UPDATE stats SET compared=?, above=?, sum_abs_rel=?, max_abs_rel=? WHERE day=?',
+                              (row[0] + 1, row[1] + int(above), row[2] + abs(rel), max(row[3], abs(rel)), day))
+                else:
+                    c.execute('INSERT INTO stats (day, compared, above, sum_abs_rel, max_abs_rel) VALUES (?,?,?,?,?)', (day, 1, int(above), abs(rel), abs(rel)))
+                ts = now.isoformat(timespec='seconds')
+                c.execute('INSERT INTO comparisons (ts, kind, quantity, ours, faa, rel, conditions, ours_version, faa_version) '
+                          'VALUES (?,?,?,?,?,?,?,?,?)',
+                          (ts, kind, conditions.get('quantity', 'E103'), ours, faa, rel,
+                           json.dumps(compact_conditions(conditions), sort_keys=True, separators=(',', ':')), ours_version, faa_version))
+                if above:
+                    c.execute('INSERT INTO discrepancies (ts, kind, ours, faa, rel, tolerance, conditions, ours_version, faa_version) '
+                              'VALUES (?,?,?,?,?,?,?,?,?)',
+                              (ts, kind, ours, faa, rel, tolerance, json.dumps(conditions, sort_keys=True), ours_version, faa_version))
+        except Exception as e:                       # disk full, locked, read-only: count it and go on
+            self.failures += 1
+            self.last_failure = f'{now.isoformat(timespec="seconds")}: {type(e).__name__}: {e}'
+            return None
+        return above
+
+    def maintain(self, now: dt.datetime | None = None, force: bool = False) -> dict | None:
+        """Once a day (called from the comparison thread): delete comparisons older than COMPARISON_DAYS; VACUUM once
+        in VACUUM_DAYS. Returns what it did, or None when it was not due."""
+        now = now or dt.datetime.now(dt.timezone.utc)
+        if not force and time.time() - self.last_maintenance < 86400:
+            return None
+        self.last_maintenance = time.time()
+        done = {'deleted': 0, 'vacuum': False}
+        try:
+            cutoff = (now - dt.timedelta(days=COMPARISON_DAYS)).isoformat(timespec='seconds')
+            with self.lock, self._conn() as c:
+                done['deleted'] = c.execute('DELETE FROM comparisons WHERE ts < ?', (cutoff,)).rowcount
+                last = c.execute("SELECT value FROM meta WHERE key='last_vacuum'").fetchone()
+                due = not last or (now - dt.datetime.fromisoformat(last[0])).days >= VACUUM_DAYS
+                if due:
+                    c.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('last_vacuum', ?)", (now.isoformat(timespec='seconds'),))
+            if due:
+                with self.lock:
+                    conn = self._conn()
+                    try:
+                        conn.execute('VACUUM')
+                    finally:
+                        conn.close()
+                done['vacuum'] = True
+        except Exception as e:
+            self.failures += 1
+            self.last_failure = f'{now.isoformat(timespec="seconds")}: maintenance {type(e).__name__}: {e}'
+        return done
+
+    def note_no_reference(self, n: int = 1):
+        """Count n requests that had no FAA reference (dates before 1958) in today's stats row; not a failure."""
+        if n <= 0:
+            return
+        now = dt.datetime.now(dt.timezone.utc)
+        try:
+            with self.lock, self._conn() as c:
+                day = now.strftime('%Y-%m-%d')
+                if c.execute('SELECT 1 FROM stats WHERE day=?', (day,)).fetchone():
+                    c.execute('UPDATE stats SET no_reference=no_reference+? WHERE day=?', (n, day))
+                else:
+                    c.execute('INSERT INTO stats (day, compared, above, sum_abs_rel, max_abs_rel, no_reference) VALUES (?,0,0,0,0,?)', (day, n))
+        except Exception as e:
+            self.failures += 1
+            self.last_failure = f'{now.isoformat(timespec="seconds")}: {type(e).__name__}: {e}'
+
+    def list(self, since: str | None = None, limit: int = 1000, table: str = 'discrepancies') -> list[dict]:
+        if table not in ('discrepancies', 'comparisons'):
+            raise ValueError('table must be discrepancies or comparisons')
+        with self._conn() as c:
+            c.row_factory = sqlite3.Row
+            q = f'SELECT * FROM {table}' + (' WHERE ts >= ?' if since else '') + ' ORDER BY id DESC LIMIT ?'
+            rows = c.execute(q, ((since, limit) if since else (limit,))).fetchall()
+        out = []
+        for r in rows:
+            d = dict(r)
+            d['conditions'] = json.loads(d['conditions'])
+            out.append(d)
+        return out
+
+    def stats(self) -> list[dict]:
+        with self._conn() as c:
+            c.row_factory = sqlite3.Row
+            return [dict(r) for r in c.execute('SELECT * FROM stats ORDER BY day DESC LIMIT 400')]
+
+    def counts(self) -> dict:
+        """Row counts and the file size (for /health)."""
+        with self._conn() as c:
+            n = {t: c.execute(f'SELECT COUNT(*) FROM {t}').fetchone()[0] for t in ('comparisons', 'discrepancies', 'stats')}
+        n['bytes'] = self.path.stat().st_size if self.path.exists() else 0
+        return n
+
+
+# -------------------------------------------------------------------------------------------- dual
+class DualBackend:
+    """Our engine answers; the FAA program is run too and the two are compared."""
+    name = 'dual'
+
+    def __init__(self, ours: OursBackend, faa: FaaBackend, store: DiscrepancyStore, tolerance: float = DEFAULT_TOLERANCE,
+                 asynchronous: bool = True, sample: int = 1, batch_seconds: float = 2.0, flight_stride: int = 5):
+        self.ours, self.faa, self.store = ours, faa, store
+        self.tolerance = tolerance
+        self.sample = max(1, int(sample))
+        self.flight_stride = max(1, int(flight_stride))
+        self.asynchronous = asynchronous
+        self.version = ours.version
+        self._n = 0
+        self._q: queue.Queue = queue.Queue()
+        self.batch_seconds = batch_seconds
+        self.errors = 0
+        self.last_error = ''
+        self.no_reference = 0          # requests skipped because the program has no data for the date (before 1958)
+        self._busy = 0
+        if asynchronous:
+            self._thread = threading.Thread(target=self._worker, name='opencari-dual', daemon=True)
+            self._thread.start()
+
+    # points
+    def points(self, reqs: list[PointRequest]) -> list[PointAnswer]:
+        ans = self.ours.points(reqs)
+        chosen = []
+        skipped = 0
+        for r, a in zip(reqs, ans):
+            self._n += 1
+            if self._n % self.sample == 0:
+                if r.has_reference():
+                    chosen.append((r, a.value))
+                else:
+                    skipped += 1
+        if skipped:
+            self.no_reference += skipped
+            self.store.note_no_reference(skipped)
+        if chosen:
+            if self.asynchronous:
+                for item in chosen:
+                    self._q.put(('point', item))
+            else:
+                self._compare_points(chosen)
+        return ans
+
+    def point(self, r: PointRequest) -> PointAnswer:
+        return self.points([r])[0]
+
+    def flight(self, prof: fl.Profile, quantity='E103', particle=0, overrides: Overrides | None = None) -> FlightAnswer:
+        a = self.ours.flight(prof, quantity, particle, overrides)
+        # same-stride totals on both sides so the comparison is of the physics, not the sampling
+        reqs = flight_point_requests(prof, quantity, particle, overrides, self.flight_stride)
+        if not all(r.has_reference() for r in reqs):       # a flight touching dates before 1958: no reference
+            self.no_reference += 1
+            self.store.note_no_reference(1)
+            return a
+        ours_stride = sum(x.value for x in self.ours.points(reqs)) * self.flight_stride / 60.0
+        cond = {'flight': prof.name, 'origin': prof.origin, 'destination': prof.destination,
+                'date': f'{prof.year:04d}/{prof.month:02d}/{prof.day:02d}', 'hour': prof.hour,
+                'quantity': quantity, 'particle': particle, 'stride_min': self.flight_stride,
+                'waypoints': [dataclasses.asdict(w) for w in prof.waypoints], 'ours_full': a.dose}
+        item = (reqs, ours_stride, cond)
+        if self.asynchronous:
+            self._q.put(('flight', item))
+        else:
+            self._compare_flight(item)
+        return a
+
+    # comparison
+    def _compare_points(self, items):
+        reqs = [r for r, _ in items]
+        try:
+            faa = self.faa.points(reqs)
+        except Exception as e:                       # the reference side must never break the answer
+            self.errors += 1
+            self.last_error = repr(e)
+            return
+        for (r, ours), f in zip(items, faa):
+            if f is None or f.value != f.value:
+                continue
+            self.store.record('point', ours, f.value, self.tolerance, r.conditions(), self.ours.version, self.faa.version)
+
+    def _compare_flight(self, item):
+        reqs, ours_stride, cond = item
+        try:
+            faa = self.faa.points(reqs)
+        except Exception as e:
+            self.errors += 1
+            self.last_error = repr(e)
+            return
+        vals = [f.value for f in faa if f is not None and f.value == f.value]
+        if len(vals) != len(reqs):
+            return
+        faa_total = sum(vals) * self.flight_stride / 60.0
+        self.store.record('flight', ours_stride, faa_total, self.tolerance, cond, self.ours.version, self.faa.version)
+
+    def _worker(self):
+        while True:
+            kind, item = self._q.get()
+            batch = [(kind, item)]
+            t0 = time.time()
+            while time.time() - t0 < self.batch_seconds:
+                try:
+                    batch.append(self._q.get(timeout=self.batch_seconds))
+                except queue.Empty:
+                    break
+            self._busy = len(batch)
+            try:
+                pts = [it for k, it in batch if k == 'point']
+                if pts:
+                    self._compare_points(pts)
+                for k, it in batch:
+                    if k == 'flight':
+                        self._compare_flight(it)
+                self.store.maintain()                   # no-op until a day has passed since the last one
+            finally:
+                self._busy = 0
+
+    def pending(self) -> int:
+        """Comparisons queued or in progress."""
+        return self._q.qsize() + self._busy
+
+    def flush(self, timeout: float = 600.0):
+        """Wait until the background comparisons are done (tests, shutdown)."""
+        t0 = time.time()
+        time.sleep(self.batch_seconds + 0.1)
+        while self.pending() and time.time() - t0 < timeout:
+            time.sleep(0.05)
+
+
+# ----------------------------------------------------------------------------------------- factory
+def make_backend(mode: str | None = None, data_dir=None, faa_run_dir=None, store_path=None, tolerance=None,
+                 asynchronous: bool = True, sample: int | None = None):
+    """Build the backend named by `mode` or OPENCARI_MODE (ours | faa | dual)."""
+    mode = (mode or os.environ.get('OPENCARI_MODE', 'dual')).lower()
+    data_dir = data_dir or os.environ.get('OPENCARI_DATA')
+    if tolerance is None:
+        tolerance = float(os.environ.get('OPENCARI_TOLERANCE', DEFAULT_TOLERANCE))
+    if sample is None:
+        sample = int(os.environ.get('OPENCARI_SAMPLE', '1'))
+    if mode == 'ours':
+        return OursBackend(data_dir)
+    if mode == 'faa':
+        return FaaBackend(faa_run_dir)
+    if mode == 'dual':
+        return DualBackend(OursBackend(data_dir), FaaBackend(faa_run_dir), DiscrepancyStore(store_path),
+                           tolerance=tolerance, asynchronous=asynchronous, sample=sample)
+    raise ValueError(f'unknown mode {mode!r}')

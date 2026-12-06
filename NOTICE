@@ -1,0 +1,29 @@
+OpenCARI
+Copyright 2026 Masterpilots LLC (author: Carlos Bousono, ORCID 0009-0000-3999-0345)
+
+This software is not an FAA product, is not endorsed, reviewed, approved or certified by the FAA or any other
+authority. CARI-7A is the FAA's name for its own program, which this software reproduces from public documents
+and the program's printed outputs; agreement is with the program, not with measurements.
+
+Data sources and credits
+
+Kp index. Geomagnetic Kp index: GFZ Helmholtz Centre for Geosciences, Potsdam (Matzka, J., Stolle, C., Yamazaki, Y.,
+Bronkalla, O., Morschhauser, A., 2021, The geomagnetic Kp index and derived indices of geomagnetic activity, Space
+Weather 19, e2020SW002641, doi:10.1029/2020SW002641; data: doi:10.5880/Kp.0001), licensed CC BY 4.0.
+
+Neutron monitors. Neutron monitor data of the Sodankylä Geophysical Observatory, University of
+Oulu (https://cosmicrays.oulu.fi) (the Forbush feed is off by default; no neutron-monitor count data are distributed).
+Neutron monitors of the Bartol Research Institute are supported by the National Science Foundation (historical data
+through NOAA NCEI, used for validation).
+
+Solar modulation before 1958. Modulation potential reconstruction of Usoskin, I. G., Gil, A., Kovaltsov, G. A.,
+Mishev, A., Mikhailov, V. V. (2017), J. Geophys. Res. Space Phys. 122, 3875–3887, doi:10.1002/2016JA023819
+(University of Oulu).
+
+FAA public package. The data files of the FAA's public CARI-7A package (cari_7Aexe.zip, FAA Civil Aerospace Medical
+Institute) are read in place from a folder the user downloads and extracts; they are not part of this software
+and are not redistributed with it.
+
+Everything else in the dose engine follows the FAA's CARI-7A method (Copeland, K., FAA Civil Aerospace Medical
+Institute). This software is an independent reimplementation; it is not certified, reviewed or approved by the FAA,
+GFZ, the University of Oulu or the Bartol Research Institute.

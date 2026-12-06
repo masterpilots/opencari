@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "opencari"
+version = "0.2.1"
+description = "OpenCARI, an open reimplementation of the FAA CARI-7A aircrew cosmic-radiation dose program, built from public documents and the program's printed outputs"
+readme = "README.md"
+license = {text = "Apache-2.0"}
+requires-python = ">=3.10"
+authors = [{name = "Carlos Bousono"}]
+dependencies = ["numpy", "scipy"]
+keywords = ["cosmic radiation", "aircrew", "dosimetry", "CARI-7A", "space weather"]
+classifiers = [
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Physics",
+]
+# The HTTP service (opencari.service) and the dual backend use the standard library only: no extra is needed.
+
+[project.optional-dependencies]
+test = ["pytest", "pytest-timeout"]
+
+[project.urls]
+Author = "https://orcid.org/0009-0000-3999-0345"
+ORCID = "https://orcid.org/0009-0000-3999-0345"
+Issues = "https://github.com/masterpilots/opencari/issues"
+Source = "https://github.com/masterpilots/opencari"
+
+[project.scripts]
+opencari = "opencari.cli:main"
+
+[tool.setuptools]
+packages = ["opencari"]
+# The package reads data/derived/ relative to the source tree: install from a checkout (pip install -e .).

@@ -1,0 +1,30 @@
+{
+  "title": "OpenCARI: an open reimplementation of the FAA CARI-7A aircrew cosmic-radiation dose program",
+  "upload_type": "software",
+  "version": "0.2.1",
+  "description": "<p>An open Python reimplementation of the FAA CARI-7A aircrew cosmic-radiation dose calculation, built from public documents and the program's printed outputs. It agrees with CARI-7A 4.2.0 within 0.3 % at flight levels (95th percentile). It is not an FAA product and is not endorsed, reviewed, approved or certified by the FAA or any other authority. The FAA package files are not included; the user downloads them from the FAA.</p>",
+  "creators": [
+    {
+      "name": "Bousono, Carlos",
+      "orcid": "0009-0000-3999-0345",
+      "affiliation": "Masterpilots LLC"
+    }
+  ],
+  "license": "Apache-2.0",
+  "keywords": [
+    "cosmic radiation",
+    "aircrew",
+    "dosimetry",
+    "CARI-7A",
+    "space weather",
+    "solar modulation"
+  ],
+  "access_right": "open",
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/masterpilots/opencari",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    }
+  ]
+}
