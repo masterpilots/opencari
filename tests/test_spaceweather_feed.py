@@ -124,3 +124,23 @@ def test_update_script_offline(tmp_path, monkeypatch):
     eng = opencari.Engine(DATA)
     r = eng.dose_rate(55, 10, alt_ft=37000, year=2026, month=8, day=1, hour=7)        # 06 UT: Kp 5 definitive, Forbush provisional
     assert r.kp == 5 and r.kp_source == sw.SRC_FEED and r.forbush_source == sw.SRC_FEED_PROVISIONAL
+
+
+def test_provisional_flag(feed, monkeypatch):
+    """A point or flight on GFZ nowcast Kp (or a provisional Forbush hour) is marked provisional; the
+    program's file and the definitive feed are final (Carlos, 6 Dec 2026: mark provisional, recompute once)."""
+    monkeypatch.setenv('OPENCARI_FEED_DIR', str(feed))
+    eng = opencari.Engine(DATA)
+    assert not eng.dose_rate(55, 10, alt_ft=37000, year=2026, month=7, day=31, hour=13).provisional    # program's file
+    assert not eng.dose_rate(55, 10, alt_ft=37000, year=2026, month=8, day=1, hour=1).provisional      # definitive feed
+    assert eng.dose_rate(55, 10, alt_ft=37000, year=2026, month=8, day=2, hour=13).provisional          # nowcast Kp
+    assert eng.dose_rate(55, 10, alt_ft=37000, year=2026, month=9, day=5, hour=13).provisional          # provisional Forbush
+    assert not eng.dose_rate(55, 10, alt_ft=37000, year=2020, month=6).provisional                      # monthly: not used
+    from opencari import flight as fl
+    wp = [fl.Waypoint(50, 0, 37000, 0), fl.Waypoint(51, 5, 37000, 90)]
+    res = fl.integrate_profile(eng, fl.Profile('t', 2026, 8, 1, 1, waypoints=wp))                       # definitive
+    assert not res.provisional and res.kp_source == sw.SRC_FEED and res.provisional_minutes == 0
+    res = fl.integrate_profile(eng, fl.Profile('t', 2026, 8, 2, 13, waypoints=wp))                      # nowcast
+    assert res.provisional and res.kp_source == sw.SRC_FEED_NOWCAST and res.provisional_minutes == 90
+    res = fl.integrate_profile(eng, fl.Profile('t', 2026, 8, 1, 24, waypoints=wp))                      # 23 UT: crosses into 2 Aug
+    assert res.provisional and res.provisional_minutes == 30 and res.kp_source == sw.SRC_FEED_NOWCAST

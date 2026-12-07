@@ -2,7 +2,7 @@
 
 OpenCARI is an open Python reimplementation of the FAA's CARI-7A aircrew cosmic-radiation dose program (CARI-7A 4.2.0). It is not an FAA product and is not endorsed, reviewed, approved or certified by the FAA or any other authority.
 
-Version 0.2.1. The package was written for, and is used in, the LogAloft aircrew logbook.
+Version 0.2.2. The package was written for, and is used in, the LogAloft aircrew logbook.
 
 CARI-7A is the FAA's name for its own program, which this software reproduces from public documents and the
 program's printed outputs. Agreement is with the program, not with measurements.
@@ -67,7 +67,7 @@ Speed: 0.3 s to load, 0.06 ms per point, a 900-minute flight in 60 ms (the FAA e
 
 ## Agreement with CARI-7A 4.2.0
 
-Status, version 0.2.1. Differences are against the FAA executable run on the same inputs.
+Status, version 0.2.2. Differences are against the FAA executable run on the same inputs.
 
 | set (against the FAA program) | points | median abs d | 95th pct | max |
 |---|---|---|---|---|
@@ -76,6 +76,7 @@ Status, version 0.2.1. Differences are against the FAA executable run on the sam
 | random points, all 8 kinds, 1965–2026, storms, 10,000–60,000 ft | 175 | 0.10 % | 0.32 % | 0.64 % |
 | random points, 2,000–8,000 ft | 46 | 0.09 % | 0.28 % | 0.30 % |
 | GCR model 3 (Badhwar–O'Neill 2014), random points | 39 | 0.09 % | 0.29 % | 0.41 % |
+| GCR model 1 (ISO 15390 with sunspot modulation), Monte Carlo points 1958–2026, 0–60,000 ft | 12,000 | 0.10 % | 0.34 % | 1.3 % |
 | flights, per-minute integration (BIG files) | 14 | 0.5 % | 1.0 % | 1.2 % |
 | flights, the program's own BIG sampling (`integrate_big_compat`) | 14 | 0.13 % | 0.57 % | 0.89 % |
 | DEG per-minute rates | 25 | 0.07 % | 0.16 % | 0.17 % |
@@ -89,7 +90,7 @@ not measurements, and the report did not review this engine.
 
 ## Known gaps
 
-GCR models 1, 2 and 5-7, the angle-resolved options and vehicle shielding are not implemented. Below 10,000 ft the
+GCR models 2 and 5-7, the angle-resolved options and vehicle shielding are not implemented. Below 10,000 ft the
 agreement is looser. `docs/METHODS.md` section 6 lists what is not reproduced; `calib/findings.md` lists every
 convention and how it was settled. The engine is not independent of CARI's own transport data: the MCNPX shower
 tables are the FAA's.

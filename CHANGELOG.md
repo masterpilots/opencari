@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.2
+
+- GCR model 1: the ISO 15390:2004 spectrum with sunspot-driven modulation (`Engine(gcr_model=1)`, METHODS
+  section 5a), with the program's own conventions and per-cycle table; matches the FAA program to 0.10 % in the
+  median and 1.3 % at most on 12,000 random points (1958-2026).
+- Point and flight results carry `provisional` (and flights `provisional_minutes`, `kp_source`,
+  `forbush_source`) when an hour used GFZ's nowcast Kp or a provisional Forbush hour.
+
 ## 0.2.1
 
 0.2.1 (release): the package is published as OpenCARI (`opencari`); its earlier internal name was cari7a. Environment variables are now OPENCARI_*.

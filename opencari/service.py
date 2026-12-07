@@ -62,6 +62,7 @@ def _answer_json(a: B.PointAnswer, detail: bool) -> dict:
         out['potential_source'] = r.potential_source
         if r.kp_source != 'not-used' or r.forbush_source != 'not-used':
             out['kp_source'] = r.kp_source; out['forbush_source'] = r.forbush_source
+            out['provisional'] = r.provisional      # True: a feed value its source may still revise; recompute later
         if r.potential_source == spectrum.SOURCE_RECON:
             out['potential_sigma_mv'] = r.potential_sigma
             out['value_range'] = list(r.value_range) if r.value_range else None
@@ -165,6 +166,10 @@ class Handler(BaseHTTPRequestHandler):
                 out = {'dose': a.dose, 'unit': a.unit, 'quantity': a.quantity, 'source': a.source, 'minutes': prof.minutes}
                 if a.result is not None and getattr(a.result, 'potential_source', None):
                     out['potential_source'] = a.result.potential_source
+                    if a.result.kp_source != 'not-used' or a.result.forbush_source != 'not-used':
+                        out['kp_source'] = a.result.kp_source; out['forbush_source'] = a.result.forbush_source
+                        out['provisional'] = a.result.provisional
+                        out['provisional_minutes'] = a.result.provisional_minutes
                     if a.result.dose_range is not None:
                         out['dose_range'] = list(a.result.dose_range)
                     if a.result.warnings:

@@ -64,14 +64,20 @@ program's files are never written, and are read first wherever they have the hou
 - `kp_feed.txt`: Kp per 3-hour slot from the GFZ Helmholtz Centre for Geosciences, Potsdam (JSON web service
   at https://kp.gfz.de, CC BY 4.0; Matzka et al. 2021, doi:10.1029/2020SW002641), definitive where published and
   the nowcast for the latest weeks (status D/N). The program's integer Kp is round(Kp): 2.333 (2+) → 2,
-  2.667 (3−) → 3. Against the program's file, 1958–2017 agree to 0.07 % of the slots; from 2018 to Jul 2026
-  the program's file differs in 24 % of the slots (by one unit), 167 of them across the storm threshold
-  (`calib/spaceweather-feed-validation.md`). The reason is the file's own sources (its KP_INDEX/Readme.txt,
-  checked month by month against the archived series): NOAA NGDC files to April 2018, NOAA SWPC's estimated
-  Kp from May 2018 to August 2024 (0.32 % of slots differ from the NCEI archive), GFZ definitive for
+  2.667 (3−) → 3. Against the program's file, 1958–2017 agree to 0.07 % of the slots; from 2018 the program's
+  file differs in 24 % of the slots (by one unit), 167 of them across the storm threshold
+  (`calib/spaceweather-feed-validation.md`). The reason is the file's own sources (its KP_INDEX/Readme.txt, and
+  checked month by month against the archived series on 6 Dec 2026): NOAA NGDC files to April 2018, NOAA SWPC's
+  estimated Kp from May 2018 to August 2024 (0.32 % of slots differ from the NCEI archive), GFZ definitive for
   September–October 2024, and GFZ's nowcast Kp from November 2024 to the file's end (0 of 5,104 slots differ
-  from GFZ's nowcast archive). The file keeps the values available at each update; this feed replaces
-  nowcast values with definitive ones when GFZ publishes them.
+  from GFZ's nowcast archive). The program's maintainer takes the series available at the time of each update
+  and does not replace it with the definitive values; this feed does replace them. An hour computed on a
+  nowcast value is marked `provisional` (`PointResult.provisional`, `FlightResult.provisional`), because the
+  definitive value, published about a month later, can move Kp by a third and flip the storm correction at the
+  Kp = 5 threshold; an application should recompute such a dose once, when it stops being provisional. When the
+  FAA ships a new package whose file covers more days, the file wins over the feed for those days (the engine
+  then gives the program's answer, nowcast digits included), so a package update is a second recompute trigger
+  for flights in the newly covered span.
 - `forbush_feed.txt`: the hourly factor from the Oulu neutron monitor (Sodankylä Geophysical Observatory,
   University of Oulu; hourly pressure-corrected count rate from the online query form) as count / the calendar
   month's mean, the same definition as the program's (AM-21/4 Eq. 1, Lantos 2005; the program's file is itself
@@ -195,9 +201,31 @@ is counted, not raised. The point of the 30-day table is the distribution, not t
 what says whether the engine's agreement with the program moves when either side's data changes
 (`tools/discrepancies.py`, MANUAL §6).
 
+## 5a. GCR model 1 (ISO 15390 with sunspot-driven modulation)
+
+`Engine(gcr_model=1)` computes the ISO 15390:2004 spectrum (its Equations 1–8 and Table 1) with the
+program's own conventions (`opencari/iso15390.py`, calibration `calib/model1_fit.py`, F-MODEL1):
+
+- Wolf number W = 0.6 × the SILSO V2 monthly sunspot number in the program's `SUNSPOTS/SN_m_tot_V20.csv`
+  (the file is read from the FAA package at run time; it is CC BY-NC and is not shipped here).
+- Equation 2 (R0) uses W of the month containing t − Δt; Equations 1 and 6 use the mean of W over the 12
+  months ending with the month of t (Equation 6: of t − 16 months).
+- Each solar cycle has a start, a polarity reversal, Wmin and Wmax. The engine reads the program's cycle table
+  from its executable in the package when present; otherwise it builds the same values from the package's
+  `GCR_MODELS/ISSTMNX.DAT` (starts) and `GCR_MODELS/MONTHLY.TXT` (monthly maxima), with the corrections recovered
+  from the program's spectra: cycle 24 starts at 2008.04; Wmin 1.9 (cycle 20), 0.9 (22), 0 (23–25); cycle 25
+  Wmax 78.0 and reversal 2023.3.
+- Equation 1's fraction (W − Wmin)/(Wmax − Wmin) is not limited to 1 (in cycle 25 the 12-month mean has
+  exceeded 78 since mid-2024, so the program's M changes sign); Equation 6 divides by Wmax.
+- The spectrum is evaluated at the 15th of each month on the program's energy grid; energy per nucleon uses
+  whole mass numbers, rigidity the standard's elemental masses. The EXT_FINAL term has its own table for this
+  model (`data/derived/ext_final_table_model1.csv`).
+
+Against 139 spectra the program dumped (1958–2026): median 0.009 %, 95th percentile 0.045 %, max 0.13 %. On the
+12,000 Monte Carlo points run with model 1: median |d| 0.10 %, 95th percentile 0.34 %, max 1.3 %.
+
 ## 6. What is not reproduced
 
-The ISO sunspot-driven modulation (model 1: LIS and lag known, the exponent is in the paid ISO
-15390 standard; F-MODEL1), the Badhwar–O'Neill 2011 model (2), the SPE spectra (5, 6), user
+The Badhwar–O'Neill 2011 model (2), the SPE spectra (5, 6), user
 spectra (7), the angle-dependent transport options (NVCR 1–4), the superposition approximation,
 vehicle shielding.

@@ -1,7 +1,7 @@
 {
   "title": "OpenCARI: an open reimplementation of the FAA CARI-7A aircrew cosmic-radiation dose program",
   "upload_type": "software",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "<p>An open Python reimplementation of the FAA CARI-7A aircrew cosmic-radiation dose calculation, built from public documents and the program's printed outputs. It agrees with CARI-7A 4.2.0 within 0.3 % at flight levels (95th percentile). It is not an FAA product and is not endorsed, reviewed, approved or certified by the FAA or any other authority. The FAA package files are not included; the user downloads them from the FAA.</p>",
   "creators": [
     {

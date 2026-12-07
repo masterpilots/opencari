@@ -49,10 +49,15 @@ modulation past the last data month, altitude above the 87-km node, depth below 
 1951–1957 the estimate notes below), `potential_source` (`faa-table`, `reconstructed-solar-modulation`
 for 1951–1957, `bon2014-phi` with model 3), `potential_sigma` (MV) and `value_range` (the dose at
 U ± σ), both only for reconstructed months (METHODS §1a); for dated runs `kp_source`, `forbush_source`
-(`faa-file`, `feed`, `feed-nowcast`, `feed-provisional`, `none`, `override`) and `forbush_hours` (METHODS §1b).
+(`faa-file`, `feed`, `feed-nowcast`, `feed-provisional`, `none`, `override`) and `forbush_hours` (METHODS §1b), and
+`provisional` (True when the hour used GFZ's nowcast Kp or a provisional Forbush hour: the dose may change
+slightly once the definitive values are published, about a month later; the program's own files and the
+definitive feed are final). A `FlightResult` carries the same: `kp_source` and `forbush_source` (the least
+settled source met along the flight), `provisional` and `provisional_minutes`.
 
 `gcr_model`: 4 (default; the FAA default: ISO LIS modulated by the CARI-6 heliocentric potential)
-or 3 (Badhwar–O'Neill 2014 via the NASA executable's tabulated output). Other models raise.
+3 (Badhwar–O'Neill 2014 via the NASA executable's tabulated output) or 1 (ISO 15390 with sunspot-driven
+modulation, METHODS §5a). Other models raise.
 
 `Overrides(kp=None, rv=None, forbush=None)`: force the Kp used for the storm correction, the
 quiet vertical cutoff at 20 km (GV) and the Forbush factor, as `FROMUSER.DAT` does.
@@ -135,9 +140,9 @@ The HTTP service (`python3 -m opencari.service --host 127.0.0.1 --port 8790`, be
 |---|---|---|
 | `GET /health` | – | mode, versions, pending comparisons, FAA errors, `no_reference` (requests before 1958, skipped, not failures), last 7 days of counts |
 | | | (the feed's own status is `$OPENCARI_FEED_DIR/feed_status.json`) |
-| `POST /point` | `{lat, lon, alt_ft|alt_km|depth, year, month, day?, hour?|ut_hour?, quantity?, particle?, kp?, rv?, forbush?, detail?}` | `{value, unit, quantity, source, potential_source, kp_source?, forbush_source?, warnings?, potential_sigma_mv?, value_range?, depth, rapp, U_mv, forbush, kp, ext, ...}` |
+| `POST /point` | `{lat, lon, alt_ft|alt_km|depth, year, month, day?, hour?|ut_hour?, quantity?, particle?, kp?, rv?, forbush?, detail?}` | `{value, unit, quantity, source, potential_source, kp_source?, forbush_source?, provisional?, warnings?, potential_sigma_mv?, value_range?, depth, rapp, U_mv, forbush, kp, ext, ...}` |
 | `POST /points` | `{points: [...]}` (≤ 20,000) | `{results: [...]}` |
-| `POST /flight` | `{name?, origin?, destination?, year, month, day?, hour?|ut_hour?, quantity?, waypoints: [{lat, lon, alt_ft, t_min}], steps?}` | `{dose, unit, quantity, source, minutes, potential_source, dose_range?, warnings?, steps?}` |
+| `POST /flight` | `{name?, origin?, destination?, year, month, day?, hour?|ut_hour?, quantity?, waypoints: [{lat, lon, alt_ft, t_min}], steps?}` | `{dose, unit, quantity, source, minutes, potential_source, kp_source?, forbush_source?, provisional?, provisional_minutes?, dose_range?, warnings?, steps?}` |
 | `GET /discrepancies?since=ISO&limit=N` | – | the stored tuples above tolerance (kept) |
 | `GET /comparisons?since=ISO&limit=N` | – | every comparison of the last 30 days |
 | `GET /stats` | – | per-day counts |

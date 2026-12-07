@@ -55,6 +55,13 @@ class Result:
     potential_sigma: float | None = None  # MV, reconstructed months only
     value_range: tuple | None = None      # (low, high) of `value` for U -/+ sigma, reconstructed months only
 
+    @property
+    def provisional(self) -> bool:
+        """True when a dated-hour input came from a feed value that its source may still revise: GFZ's
+        nowcast Kp (replaced by the definitive value about a month later) or a provisional Forbush
+        hour. The program's own files and the definitive feed are final; recompute once this is False."""
+        return self.kp_source == 'feed-nowcast' or self.forbush_source == 'feed-provisional'
+
 
 class ExtFinalTable:
     """The FAA program's EXT_FINAL=YES addition, as a function of depth per quantity (derived data,
@@ -117,8 +124,10 @@ class Engine:
             self.spec = spectrum.HelioIsoSpectrum(self.data_dir, derived_dir or DERIVED_DIR)
         elif self.gcr_model == 3:
             self.spec = spectrum.Bon14Spectrum(derived_dir or DERIVED_DIR)
+        elif self.gcr_model == 1:
+            self.spec = spectrum.Iso15390Spectrum(self.data_dir)
         else:
-            raise ValueError('gcr_model must be 4 (ISO LIS with heliocentric potential, the default) or 3 (Badhwar-O\'Neill 2014)')
+            raise ValueError('gcr_model must be 4 (ISO LIS with heliocentric potential, the default), 3 (Badhwar-O\'Neill 2014) or 1 (ISO 15390 with sunspot modulation)')
         self.kp = spaceweather.KpIndex(self.data_dir)
         self._forbush = None
 

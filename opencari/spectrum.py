@@ -258,3 +258,47 @@ class Bon14Spectrum:
             raise DataUnavailable(f'dates before {int(first)} are not supported with GCR model 3: no solar-modulation '
                                   f'data for {year:04d}/{max(month, 1):02d}')
         return self.phi(year, month), 'bon2014-phi', None
+
+
+class Iso15390Spectrum:
+    """GCR model 1: the ISO 15390:2004 spectrum with its own sunspot-driven modulation (opencari/iso15390.py),
+    from the monthly sunspot file the program ships (SUNSPOTS/SN_m_tot_V20.csv) and its cycle table
+    (GCR_MODELS/ISSTMNX.DAT, MONTHLY.TXT). Like the program, the
+    spectrum is evaluated once per month, at the 15th, on the program's energy grid."""
+
+    def __init__(self, data_dir):
+        from . import iso15390
+        self.iso = iso15390
+        self.ss = iso15390.SunspotSeries(pathlib.Path(data_dir) / 'SUNSPOTS' / 'SN_m_tot_V20.csv',
+                                           pathlib.Path(data_dir) / 'GCR_MODELS')
+        n = len(self.ss.w) - 1
+        self._latest = (int(self.ss.t0 + n / 12.0), n % 12 + 1)
+
+    def latest(self) -> tuple[int, int]:
+        return self._latest
+
+    @staticmethod
+    def _t(year: int, month: int) -> float:
+        import calendar, datetime
+        doy = datetime.date(year, month, 15).timetuple().tm_yday
+        return year + doy / (366.0 if calendar.isleap(year) else 365.0)
+
+    @functools.lru_cache(maxsize=256)
+    def _flux(self, year: int, month: int) -> np.ndarray:
+        if (year, month) > self._latest:
+            year, month = self._latest
+        t = self._t(year, month)
+        out = np.zeros((NZ, NE))
+        for zi in range(NZ):
+            out[zi] = self.iso.program_flux(self.ss, t, zi + 1, E_TOTAL_GEV[zi])
+        return out
+
+    def flux(self, year: int, month: int) -> tuple[np.ndarray, float]:
+        return self._flux(year, month), self.wolf(year, month)
+
+    def wolf(self, year: int, month: int) -> float:
+        return self.ss.monthly(self._t(*min((year, month), self._latest)))
+
+    def potential(self, year: int, month: int) -> tuple[float, str, float | None]:
+        """(the month's Wolf number, source, None): model 1 has no heliocentric potential."""
+        return self.wolf(year, month), SOURCE_TABLE, None
