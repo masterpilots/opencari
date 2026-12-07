@@ -64,9 +64,14 @@ program's files are never written, and are read first wherever they have the hou
 - `kp_feed.txt`: Kp per 3-hour slot from the GFZ Helmholtz Centre for Geosciences, Potsdam (JSON web service
   at https://kp.gfz.de, CC BY 4.0; Matzka et al. 2021, doi:10.1029/2020SW002641), definitive where published and
   the nowcast for the latest weeks (status D/N). The program's integer Kp is round(Kp): 2.333 (2+) → 2,
-  2.667 (3−) → 3. Against the program's file, 1958–2017 agree to 0.07 % of the slots; 2018–Jul 2026 the
-  program's file carries NOAA SWPC's estimated Kp and differs in 24 % of the slots (by one unit), 167 of them
-  across the storm threshold (`calib/spaceweather-feed-validation.md`).
+  2.667 (3−) → 3. Against the program's file, 1958–2017 agree to 0.07 % of the slots; from 2018 to Jul 2026
+  the program's file differs in 24 % of the slots (by one unit), 167 of them across the storm threshold
+  (`calib/spaceweather-feed-validation.md`). The reason is the file's own sources (its KP_INDEX/Readme.txt,
+  checked month by month against the archived series): NOAA NGDC files to April 2018, NOAA SWPC's estimated
+  Kp from May 2018 to August 2024 (0.32 % of slots differ from the NCEI archive), GFZ definitive for
+  September–October 2024, and GFZ's nowcast Kp from November 2024 to the file's end (0 of 5,104 slots differ
+  from GFZ's nowcast archive). The file keeps the values available at each update; this feed replaces
+  nowcast values with definitive ones when GFZ publishes them.
 - `forbush_feed.txt`: the hourly factor from the Oulu neutron monitor (Sodankylä Geophysical Observatory,
   University of Oulu; hourly pressure-corrected count rate from the online query form) as count / the calendar
   month's mean, the same definition as the program's (AM-21/4 Eq. 1, Lantos 2005; the program's file is itself
