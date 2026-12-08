@@ -128,7 +128,7 @@ Linux executable runs (x86-64).
 
 ## Citing
 
-See `CITATION.cff`. The accompanying paper, "An open reimplementation of the FAA CARI-7A aircrew cosmic-radiation dose program: conventions identified from its outputs, agreement at points and on flights, and open space-weather inputs", has been prepared for peer review (preprint: https://opencari-article.masterpilots.com). A comparison dataset
+See `CITATION.cff`. The accompanying paper, "OpenCARI: an open reimplementation of the FAA CARI-7A aircrew dose program", has been prepared for peer review (preprint: https://opencari-article.masterpilots.com). A comparison dataset
 is deposited separately.
 
 ## License

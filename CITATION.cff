@@ -14,7 +14,7 @@ authors:
     affiliation: "Masterpilots LLC"
 preferred-citation:
   type: article
-  title: "An open reimplementation of the FAA CARI-7A aircrew cosmic-radiation dose program: conventions identified from its outputs, agreement at points and on flights, and open space-weather inputs"
+  title: "OpenCARI: an open reimplementation of the FAA CARI-7A aircrew dose program"
   authors:
     - family-names: Bousono
       given-names: Carlos
