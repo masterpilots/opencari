@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.5
+
+- Software and comparison dataset are released together under one number. The code is that of 0.2.2, with the
+  package version string corrected (the v0.2.2 tag still reported 0.2.1).
+
 ## 0.2.2
 
 - GCR model 1: the ISO 15390:2004 spectrum with sunspot-driven modulation (`Engine(gcr_model=1)`, METHODS

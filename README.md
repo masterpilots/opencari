@@ -2,7 +2,7 @@
 
 OpenCARI is an open Python reimplementation of the FAA's CARI-7A aircrew cosmic-radiation dose program (CARI-7A 4.2.0). It is not an FAA product and is not endorsed, reviewed, approved or certified by the FAA or any other authority.
 
-Version 0.2.2. The package was written for, and is used in, the LogAloft aircrew logbook.
+Version 0.2.5. The package was written for, and is used in, the LogAloft aircrew logbook.
 
 CARI-7A is the FAA's name for its own program, which this software reproduces from public documents and the
 program's printed outputs. Agreement is with the program, not with measurements.
@@ -67,7 +67,7 @@ Speed: 0.3 s to load, 0.06 ms per point, a 900-minute flight in 60 ms (the FAA e
 
 ## Agreement with CARI-7A 4.2.0
 
-Status, version 0.2.2. Differences are against the FAA executable run on the same inputs.
+Status, version 0.2.5. Differences are against the FAA executable run on the same inputs.
 
 | set (against the FAA program) | points | median abs d | 95th pct | max |
 |---|---|---|---|---|
