@@ -47,10 +47,12 @@ BON14 φ with model 3), `forbush`, `kp`, `by_ion` (array, when asked), `ext` (th
 `value`), `sigma` (the program's SIGMA convention), `warnings` (a tuple of strings: a held solar
 modulation past the last data month, altitude above the 87-km node, depth below sea level, and for
 1951–1957 the estimate notes below), `potential_source` (`faa-table`, `reconstructed-solar-modulation`
-for 1951–1957, `bon2014-phi` with model 3), `potential_sigma` (MV) and `value_range` (the dose at
-U ± σ), both only for reconstructed months (METHODS §1a); for dated runs `kp_source`, `forbush_source`
-(`faa-file`, `feed`, `feed-nowcast`, `feed-provisional`, `none`, `override`) and `forbush_hours` (METHODS §1b), and
-`provisional` (True when the hour used GFZ's nowcast Kp or a provisional Forbush hour: the dose may change
+for 1951–1957, `open-estimate` after the program's table when the open feed is present, `bon2014-phi` with
+model 3), `potential_sigma` (MV) and `value_range` (the dose at U ± σ), both only for reconstructed and
+open-estimate months (METHODS §1a, §1c); for dated runs `kp_source`, `forbush_source`
+(`faa-file`, `feed`, `feed-nowcast`, `feed-provisional`, `feed-open`, `feed-open-provisional`, `none`,
+`override`) and `forbush_hours` (METHODS §1b, §1c), and
+`provisional` (True when the hour used GFZ's nowcast Kp or a provisional Forbush hour, Oulu's or Mawson's: the dose may change
 slightly once the definitive values are published, about a month later; the program's own files and the
 definitive feed are final). A `FlightResult` carries the same: `kp_source` and `forbush_source` (the least
 settled source met along the flight), `provisional` and `provisional_minutes`.

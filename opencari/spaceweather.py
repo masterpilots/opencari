@@ -30,6 +30,8 @@ SRC_FEED = 'feed'
 SRC_FEED_NOWCAST = 'feed-nowcast'
 SRC_FEED_PROVISIONAL = 'feed-provisional'
 SRC_NONE = 'none'
+SRC_FEED_OPEN = 'feed-open'                    # Mawson, after the FAA file and the (opt-in) Oulu feed (METHODS section 1c)
+SRC_FEED_OPEN_PROVISIONAL = 'feed-open-provisional'
 
 
 def feed_dir(data_dir=None) -> pathlib.Path:
@@ -142,6 +144,21 @@ class Forbush:
                 if k <= self.last_file_hour or cnt <= 0 or r <= 0:
                     continue
                 self.feed[k] = (r, p[7][:1].upper())
+        self.open_feed: dict[int, tuple[float, str]] = {}      # Mawson-based hours (forbush_open_feed.txt)
+        fo = (pathlib.Path(feed) if feed else feed_dir(data_dir)) / 'forbush_open_feed.txt'
+        if fo.exists():
+            for line in fo.read_text().splitlines():
+                p = line.split()
+                if len(p) < 8 or not p[0].isdigit():
+                    continue
+                try:
+                    k = ((int(p[0]) * 100 + int(p[1])) * 100 + int(p[2])) * 100 + int(p[3])
+                    cnt, r = float(p[4]), float(p[6])
+                except ValueError:
+                    continue
+                if k <= self.last_file_hour or cnt <= 0 or r <= 0:
+                    continue
+                self.open_feed[k] = (r, p[7][:1].upper())
 
     def has_month(self, year: int, month: int) -> bool:
         """Whether the program's file or the feed holds any hour of that month."""
@@ -149,7 +166,7 @@ class Forbush:
         i = np.searchsorted(self.key, base)
         if i < len(self.key) and self.key[i] < base + 10000:
             return True
-        return any(base <= k < base + 10000 for k in self.feed)
+        return any(base <= k < base + 10000 for k in list(self.feed) + list(self.open_feed))
 
     def lookup_hour(self, year: int, month: int, day: int, ut_hour: int) -> tuple[float, str]:
         """(factor, source) for one UT hour; (1.0, 'none') when nothing is known."""
@@ -160,6 +177,9 @@ class Forbush:
         f = self.feed.get(k)
         if f is not None:
             return f[0], (SRC_FEED if f[1] == 'F' else SRC_FEED_PROVISIONAL)
+        f = self.open_feed.get(k)
+        if f is not None:
+            return f[0], (SRC_FEED_OPEN if f[1] == 'F' else SRC_FEED_OPEN_PROVISIONAL)
         return 1.0, SRC_NONE
 
     def lookup(self, year: int, month: int, day: int, ut_hour: int | None) -> tuple[float, str, int]:
@@ -178,7 +198,7 @@ class Forbush:
                 vals.append(f); srcs.append(s)
         if not vals:
             return 1.0, SRC_NONE, 0
-        order = [SRC_FILE, SRC_FEED, SRC_FEED_PROVISIONAL]
+        order = [SRC_FILE, SRC_FEED, SRC_FEED_OPEN, SRC_FEED_PROVISIONAL, SRC_FEED_OPEN_PROVISIONAL]
         worst = max(srcs, key=lambda s: order.index(s) if s in order else 99)
         # the program's daily value is the mean of its 24 hourly ratios with missing hours counted as 1
         if worst == SRC_FILE:

@@ -80,8 +80,9 @@ program's files are never written, and are read first wherever they have the hou
   for flights in the newly covered span.
 - `forbush_feed.txt`: the hourly factor from the Oulu neutron monitor (Sodankylä Geophysical Observatory,
   University of Oulu; hourly pressure-corrected count rate from the online query form) as count / the calendar
-  month's mean, the same definition as the program's (AM-21/4 Eq. 1, Lantos 2005; the program's file is itself
-  Oulu-based). Hours at or below half the month's median are gaps; the running month's ratios are relative to its
+  month's mean, the same definition as the program's (AM-21/4 Eq. 1, Lantos 2005). The program's file itself holds
+  Deep River's counts to September 1995 and Apatity's from October 1996 (identical hour by hour; the paper's
+  section on the Forbush file); Oulu is the nearest station with an open query form. Hours at or below half the month's median are gaps; the running month's ratios are relative to its
   mean so far and labeled provisional. Over 532,000 overlap hours 1964–2026 the rebuilt ratio differs from the
   program's by 0.38 % (median), 1.32 % (95th percentile), 2.0 % (99th); on the sweep's 180 storm-hour cases the
   dose differs by 1.4 % (29 Oct 2003, a normalization offset of that month) and 0.5 % (May 2024) in the median,
@@ -97,6 +98,42 @@ User-Agent naming the project, 40-day window, a `--since` backfill. The Forbush 
 Oulu's data terms allow research and public non-commercial use and ask commercial users to contact the station;
 it is turned on (`OPENCARI_FEED_FORBUSH=1`) once the written permission is in (PROVENANCE §3). Nothing in this
 section is a certification: it is the measured agreement of open sources with the program's files.
+
+### 1c. The solar inputs past the program's data, from open sources (`openinputs.py`, `tools/openfeed_update.py`)
+
+Both of the program's solar inputs come from one neutron monitor. The monthly heliocentric potential U
+(MV-DATES.L99) is a fixed curve of the month's mean hourly count R: Deep River's published monthly means to
+September 1995 (U = 668.5 [(8057.7/N)^3.144 − 1], 0.29 MV median over 444 months), then Apatity rescaled to
+Deep River's scale. Since August 2013 R is column 6 of FORBUSH.DAT, the mean of that month's hourly Apatity counts
+in the same file, and the table follows it to the integer rounding (a degree-6 polynomial in R reproduces Nov 2016 –
+Jul 2026 to 0.23 MV median; five months of 2024–2025 were not refreshed after their count changed). The hourly
+Forbush factor is each hour's count over that mean (§1b). The executable only reads the table.
+(`calib/open_inputs.md`; the table analysis is script s24 of the paper's dataset.)
+
+Apatity's data are not licensed for commercial use, so after the package's last month the engine reads two
+feed files rebuilt from open data by `tools/openfeed_update.py` (daily, after the Kp feed):
+
+- `potential_feed.txt` (YYYY MM U sigma src cover R flag): R on Apatity's scale from the Mawson neutron monitor
+  (Australian Antarctic Division, CC BY 4.0; the Bureau of Meteorology's day files with per-tube counts),
+  then U = curve(R). The 17-tube count is rebuilt tube by tube: pressure-corrected minutes (the files' own
+  coefficient 0.9852 %/mmHg about 737.43 mmHg), a robust screen of minutes, hours and whole tube-days (1.5 %
+  tolerance), and the healthy tubes scaled by their fixed shares, so tube dropouts do not move the level.
+  ln R = gain + ln M + two seasonal harmonics (M = the month's mean Mawson count; gain and season fitted to the
+  FAA monthly mean, Sep 2020 – Jul 2026). Held out, R is within 0.25–0.36 % (median) and 0.86 % (95th
+  percentile), U within 9–19 MV median, about 2 %; sigma is 0.6 % of R. When Mawson covers less than 70 % of a
+  month, R comes from ACE/CRIS heavy ions (NASA) and GOES-19 >500 MeV protons (NOAA; GOES-16 scale), log-linear:
+  0.8–1.4 % median, 2.4–3.7 % p95 in R, 5–7 % in U; sigma 1.8 % of R. src M or A, flag P for the running month.
+- `forbush_open_feed.txt`, in the format of forbush_feed.txt: Mawson's hour over its month mean. Against the
+  program's file since Nov 2016: 0.42 % median, 1.37 % p95, no time lag (backtest Oct 2024 – Jul 2026: 0.45 %,
+  1.63 %). Solar proton events (ground-level enhancements) are larger at Mawson than at Apatity.
+
+The engine reads the program's files first, then the opt-in Oulu Forbush feed (§1b), then these. A month from
+the potential feed has `potential_source = 'open-estimate'`, `potential_sigma`, a `value_range` for U ± sigma
+and a warning; a later month holds the last estimate. Hours from the open Forbush feed have `forbush_source`
+`feed-open` or `feed-open-provisional`. The limit is Apatity itself: month to month it scatters 0.44–0.70 %
+against every other station (Mawson against Oulu, Kerguelen, Terre Adélie: 0.33–0.36 %), most in northern
+winter, partly from snow on its roof (cleared by mild weather; a melt-reset roof-snow term explains part of the
+winter dips and is not used yet). The constants and their sources are in `data/derived/open_inputs.json`.
 
 ## 2. Geomagnetic cutoff (`geomag.py`)
 

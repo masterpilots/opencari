@@ -48,19 +48,20 @@ class Result:
     sigma: float = 0.0               # the FAA program's SIGMA convention (findings F-SIGMA): 50 % on every
                                      # primary-spectrum datum (ion x energy), combined in quadrature
     warnings: tuple = ()             # held extrapolations and other things the caller should know
-    potential_source: str = 'faa-table'   # 'faa-table' | 'reconstructed-solar-modulation' | 'bon2014-phi'
+    potential_source: str = 'faa-table'   # 'faa-table' | 'reconstructed-solar-modulation' | 'open-estimate' | 'bon2014-phi'
     kp_source: str = 'not-used'           # dated hours: 'faa-file' | 'feed' | 'feed-nowcast' | 'none' (no storm correction) | 'override'
-    forbush_source: str = 'not-used'      # dated runs: 'faa-file' | 'feed' | 'feed-provisional' | 'none' (factor 1) | 'override'
+    forbush_source: str = 'not-used'      # dated runs: 'faa-file' | 'feed' | 'feed-provisional' | 'feed-open' | 'feed-open-provisional' | 'none' (factor 1) | 'override'
     forbush_hours: int = 0                # dated runs: hours with Forbush data (1 for an hourly run, up to 24 for a daily one)
-    potential_sigma: float | None = None  # MV, reconstructed months only
+    potential_sigma: float | None = None  # MV, reconstructed and open-estimate months only
     value_range: tuple | None = None      # (low, high) of `value` for U -/+ sigma, reconstructed months only
 
     @property
     def provisional(self) -> bool:
         """True when a dated-hour input came from a feed value that its source may still revise: GFZ's
         nowcast Kp (replaced by the definitive value about a month later) or a provisional Forbush
-        hour. The program's own files and the definitive feed are final; recompute once this is False."""
-        return self.kp_source == 'feed-nowcast' or self.forbush_source == 'feed-provisional'
+        hour (Oulu or Mawson). The program's own files and the definitive feed are final; recompute once this is False.
+        An open-estimate potential is never final in that sense: see potential_source and potential_sigma."""
+        return self.kp_source == 'feed-nowcast' or self.forbush_source in ('feed-provisional', 'feed-open-provisional')
 
 
 class ExtFinalTable:
@@ -200,6 +201,11 @@ class Engine:
                          f'Usoskin et al. (2017), calibrated to the table (see value_range for the dose range)')
             first_epoch = int(self.cut.epochs[0]) if hasattr(self.cut, 'epochs') else 1965
             warns.append(f'cutoff map held at its earliest epoch ({first_epoch})')
+        elif src == spectrum.SOURCE_OPEN:
+            warns.append(f'solar modulation for {year:04d}/{month:02d} is an estimate from open data (the program\'s '
+                         f'table ends {self.spec.hp.latest_table()[0]:04d}/{self.spec.hp.latest_table()[1]:02d}): '
+                         f'{U:.0f} +/- {sigma:.0f} MV from the Mawson neutron monitor or, when it is down, ACE and GOES '
+                         f'(METHODS section 1c; see value_range for the dose range)')
         rv_q, rv_s, rv_a, rapp, kp, kp_src = self.cutoffs(lat, lon, year, month, day, ut_hour, h_km, ov)
         W = float(self.atm.sky_weight(h_km))
         fb_src, fb_hours = 'not-used', 0
@@ -217,8 +223,10 @@ class Engine:
                 warns.append('Kp from the GFZ nowcast, not yet definitive')
             if fb_src == spaceweather.SRC_NONE and (ov.forbush is None or ov.forbush <= 0):
                 warns.append(f'no Forbush (neutron-monitor) data for {when}: factor 1')
-            elif fb_src == spaceweather.SRC_FEED_PROVISIONAL:
+            elif fb_src in (spaceweather.SRC_FEED_PROVISIONAL, spaceweather.SRC_FEED_OPEN_PROVISIONAL):
                 warns.append('Forbush factor relative to the current month\'s mean so far (provisional)')
+            if fb_src in (spaceweather.SRC_FEED_OPEN, spaceweather.SRC_FEED_OPEN_PROVISIONAL):
+                warns.append('Forbush factor from the Mawson neutron monitor (open data), not the program\'s Apatity record')
             if ut_hour is None and 0 < fb_hours < 24 and (ov.forbush is None or ov.forbush <= 0):
                 warns.append(f'Forbush daily mean from {fb_hours} of 24 hours')
         resp = self.response(quantity, particle)
@@ -231,7 +239,7 @@ class Engine:
             ext = self.ext.value(quantity, X, particle) * fb
             val += ext
         vrange = None
-        if src == spectrum.SOURCE_RECON and sigma:
+        if src in (spectrum.SOURCE_RECON, spectrum.SOURCE_OPEN) and sigma:
             # the dose range for the potential's uncertainty (the EXT term and the Forbush factor do not depend on U)
             lo_hi = []
             for Uk in (U + sigma, U - sigma):

@@ -57,6 +57,7 @@ FIRST_TABLE_MONTH = (1958, 1)        # the program's SOLARMOD table starts here
 FIRST_RECON_MONTH = (1951, 1)        # the reconstructed potentials (data/derived/solarmod_reconstructed.csv)
 SOURCE_TABLE = 'faa-table'
 SOURCE_RECON = 'reconstructed-solar-modulation'
+SOURCE_OPEN = 'open-estimate'          # after the FAA table: data/feed/potential_feed.txt (tools/openfeed_update.py)
 RECON_FILE = pathlib.Path(__file__).resolve().parent.parent / 'data' / 'derived' / 'solarmod_reconstructed.csv'
 
 
@@ -68,12 +69,25 @@ class HeliocentricPotentials:
     File lines look like "01/1998,    389" (month/year) and "00/1998, 440" (yearly value).
     """
 
-    def __init__(self, data_dir, reconstructed: bool = True):
+    def __init__(self, data_dir, reconstructed: bool = True, open_feed: bool = True, feed=None):
         d = pathlib.Path(data_dir) / 'SOLARMOD'
         self.monthly: dict[tuple[int, int], float] = {}
         self.yearly: dict[int, float] = {}
         self.recon: dict[tuple[int, int], tuple[float, float]] = {}      # (U, sigma)
+        self.open: dict[tuple[int, int], tuple[float, float, str]] = {}  # after the table: (U, sigma, 'M'|'A' + 'F'|'P')
         self._read(d / 'MV-DATES.L99')
+        if open_feed:
+            from .spaceweather import feed_dir
+            fp = (pathlib.Path(feed) if feed else feed_dir(data_dir)) / 'potential_feed.txt'
+            if fp.exists():
+                last = max(self.monthly)
+                for line in fp.read_text().splitlines():
+                    q = line.split()
+                    if len(q) < 8 or not q[0].isdigit():
+                        continue
+                    key = (int(q[0]), int(q[1]))
+                    if key > last:
+                        self.open[key] = (float(q[2]), float(q[3]), q[4] + q[7])
         # MORDATES.2K (the user-modifiable override file) is not read: the 4.2.0 binary did not honor
         # it in our runs (calib/findings.md), and the shipped file holds placeholder entries.
         if reconstructed and RECON_FILE.exists():
@@ -96,6 +110,10 @@ class HeliocentricPotentials:
                 self.monthly[(yr, mo)] = val
 
     def latest(self) -> tuple[int, int]:
+        """Last month answered: the table's, or the open feed's when it runs further."""
+        return max(max(self.monthly), max(self.open) if self.open else (0, 0))
+
+    def latest_table(self) -> tuple[int, int]:
         return max(self.monthly)
 
     def earliest(self) -> tuple[int, int]:
@@ -119,8 +137,21 @@ class HeliocentricPotentials:
         key = (year, month)
         if key in self.monthly:
             return self.monthly[key], SOURCE_TABLE, None
+        if key in self.open:
+            u, sg, _ = self.open[key]
+            return u, SOURCE_OPEN, sg
         if key > self.latest():
-            return self.monthly[self.latest()], SOURCE_TABLE, None
+            last = self.latest()
+            if last in self.open:
+                u, sg, _ = self.open[last]
+                return u, SOURCE_OPEN, sg
+            return self.monthly[last], SOURCE_TABLE, None
+        if key > self.latest_table():                  # a gap in the open feed: the last earlier month
+            prev = max(k for k in list(self.open) + [self.latest_table()] if k < key)
+            if prev in self.open:
+                u, sg, _ = self.open[prev]
+                return u, SOURCE_OPEN, sg
+            return self.monthly[prev], SOURCE_TABLE, None
         if key in self.recon:
             u, s = self.recon[key]
             return u, SOURCE_RECON, s

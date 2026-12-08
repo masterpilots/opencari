@@ -63,7 +63,7 @@ def _answer_json(a: B.PointAnswer, detail: bool) -> dict:
         if r.kp_source != 'not-used' or r.forbush_source != 'not-used':
             out['kp_source'] = r.kp_source; out['forbush_source'] = r.forbush_source
             out['provisional'] = r.provisional      # True: a feed value its source may still revise; recompute later
-        if r.potential_source == spectrum.SOURCE_RECON:
+        if r.potential_source in (spectrum.SOURCE_RECON, spectrum.SOURCE_OPEN):
             out['potential_sigma_mv'] = r.potential_sigma
             out['value_range'] = list(r.value_range) if r.value_range else None
         if r.warnings:

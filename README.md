@@ -107,7 +107,19 @@ setting it you accept Oulu's terms for your own use: fine for research and non-c
 commercial service without the station's agreement. The script prints the terms on every run with the switch on.
 A service that leaves it off still gets the program's own Forbush file up to its last date and, past it, a
 "no Forbush correction" warning on each result. The feed folder
-is `OPENCARI_FEED_DIR` (default `data/feed/`). Solar modulation for 1951-1957 is reconstructed from the published
+is `OPENCARI_FEED_DIR` (default `data/feed/`).
+
+## Open solar inputs after the program's data
+
+`tools/openfeed_update.py` rebuilds both solar inputs from open data for the months after the program's data
+(METHODS section 1c): the monthly potential through the program's own count-to-potential curve, from the Mawson
+neutron monitor (Australian Antarctic Division, CC BY 4.0), with NASA ACE/CRIS and NOAA GOES as the fallback, and the
+hourly Forbush factor from Mawson. Results for those months are labeled `open-estimate` with a sigma and a dose
+range. On held-out months: about 0.3 % in the monthly count (about 2 % in the potential) and 0.42 % in the hourly
+factor. It needs numpy, and pyhdf and netCDF4 for the fallback. Credit the sources as `open_status.json` and the
+feed headers say.
+
+Solar modulation for 1951-1957 is reconstructed from the published
 modulation-potential series of Usoskin et al. (2017) and is reported as an estimate with a range.
 
 Optional: `opencari.backends` offers three modes (`OPENCARI_MODE`): `ours`, `faa` (runs the FAA executable you

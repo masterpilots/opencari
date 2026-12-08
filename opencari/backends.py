@@ -339,6 +339,14 @@ class DualBackend:
             self._thread = threading.Thread(target=self._worker, name='opencari-dual', daemon=True)
             self._thread.start()
 
+    def _past_table(self, year: int, month: int) -> bool:
+        """A month after the program's own potential table: ours is an open estimate there and the program only
+        repeats its last month, so there is nothing to compare (METHODS section 1c); counted as no reference."""
+        hp = getattr(getattr(getattr(self.ours, 'engine', None), 'spec', None), 'hp', None)
+        if hp is None or not hasattr(hp, 'latest_table'):
+            return False
+        return (year, max(month, 1)) > hp.latest_table()
+
     # points
     def points(self, reqs: list[PointRequest]) -> list[PointAnswer]:
         ans = self.ours.points(reqs)
@@ -347,7 +355,7 @@ class DualBackend:
         for r, a in zip(reqs, ans):
             self._n += 1
             if self._n % self.sample == 0:
-                if r.has_reference():
+                if r.has_reference() and not self._past_table(r.year, r.month):
                     chosen.append((r, a.value))
                 else:
                     skipped += 1
@@ -369,7 +377,8 @@ class DualBackend:
         a = self.ours.flight(prof, quantity, particle, overrides)
         # same-stride totals on both sides so the comparison is of the physics, not the sampling
         reqs = flight_point_requests(prof, quantity, particle, overrides, self.flight_stride)
-        if not all(r.has_reference() for r in reqs):       # a flight touching dates before 1958: no reference
+        if not all(r.has_reference() and not self._past_table(r.year, r.month) for r in reqs):
+            # a flight touching dates before 1958, or after the program's table (open estimates): no reference
             self.no_reference += 1
             self.store.note_no_reference(1)
             return a

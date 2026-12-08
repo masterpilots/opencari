@@ -2,8 +2,16 @@
 
 ## 0.2.5
 
-- Software and comparison dataset are released together under one number. The code is that of 0.2.2, with the
-  package version string corrected (the v0.2.2 tag still reported 0.2.1).
+- Software and comparison dataset are released together under one number. The package version string is
+  corrected (the v0.2.2 tag still reported 0.2.1).
+- The program's monthly heliocentric potential is now explained: a fixed curve of one neutron monitor's monthly
+  mean count (Deep River to September 1995, then Apatity on Deep River's scale; since 2013 an exact function of
+  the Forbush file's own monthly count). METHODS section 1c.
+- Open solar inputs for months after the program's data: `tools/openfeed_update.py` rebuilds the monthly
+  potential and the hourly Forbush factor from the Mawson neutron monitor (Australian Antarctic Division,
+  CC BY 4.0), with ACE/CRIS and GOES as the monthly fallback. Results for those months carry
+  `potential_source = 'open-estimate'`, a sigma and a dose range; hours carry `forbush_source = 'feed-open'`.
+  The program's own files and the FAA's published table always come first.
 
 ## 0.2.2
 

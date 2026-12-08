@@ -1,0 +1,108 @@
+{
+ "_about": "Open stand-ins for the FAA package's monthly heliocentric potential (SOLARMOD/MV-DATES.L99) and hourly Forbush factor, for months after the package's data end. Derived constants only; no FAA table or third-party data are stored. See docs/METHODS.md section 1c and calib/open_inputs.md.",
+ "curve_U_of_R": {
+  "form": "U[MV] = polyval(coef, R/1000 - 7.4)",
+  "coef": [
+   48.844351,
+   70.609116,
+   1.2218888,
+   -70.902321,
+   135.14909,
+   -487.14034,
+   506.82402
+  ],
+  "valid_U_MV": [
+   253,
+   1185
+  ],
+  "source": "Fitted to the FAA table against the monthly reference count R of FORBUSH/FORBUSH.DAT column 6 (= the month's mean hourly Apatity count), Nov 2016 - Jul 2026: 113 months, median |dU| 0.23 MV."
+ },
+ "mawson": {
+  "pressure": {
+   "beta_per_mmHg": 0.009852,
+   "p0_mmHg": 737.43,
+   "valid_mmHg": [
+    690,
+    785
+   ],
+   "source": "the coefficient and reference used in the BoM files' own corrected column, 2011-2026"
+  },
+  "tube_shares": [
+   0.0539956,
+   0.061996,
+   0.0621142,
+   0.06395,
+   0.0615706,
+   0.0543206,
+   0.0539359,
+   0.0602174,
+   0.0601057,
+   0.0610632,
+   0.059907,
+   0.0530575,
+   0.0549998,
+   null,
+   0.0623659,
+   0.0618893,
+   0.0612352,
+   0.053276
+  ],
+  "tube_shares_source": "share of each of the 18 NM-64 tubes in the 17-tube total, reference window 2026-03-25..2026-07-01; tube 14 dead since 2020-09-21",
+  "tube_rules": {
+   "tube_minute_valid": [
+    0,
+    3000
+   ],
+   "hour_min_minutes": 30,
+   "day_tolerance": 0.015,
+   "hour_sigma": 5,
+   "min_tubes": 9
+  },
+  "gain_ln": -0.670664,
+  "season": {
+   "s1": 0.002587,
+   "c1": -0.00107,
+   "s2": -0.003311,
+   "c2": -0.003849,
+   "phase": "phi = 2 pi (month - 0.5)/12"
+  },
+  "form": "ln R = gain_ln + ln M + s1 sin(phi) + c1 cos(phi) + s2 sin(2 phi) + c2 cos(2 phi); M = month mean of the 17-tube Mawson count",
+  "coverage_needed": 0.7,
+  "sigma_R_frac": 0.006,
+  "source": "Fitted to the FAA file's Apatity monthly mean 2020-09 - 2026-07 (17-tube era). Held-out tests: median 0.25-0.36 %, p95 0.86 % in R."
+ },
+ "fallback_ace_goes": {
+  "cols": [
+   "ace",
+   "goes"
+  ],
+  "deg": 1,
+  "means": {
+   "ace": -16.269454000013024,
+   "goes": -1.5293055084539862
+  },
+  "coef": [
+   8.875067480218684,
+   -0.08147554500900173,
+   0.4027749785982736
+  ],
+  "n": 69,
+  "span": [
+   "2020-11",
+   "2026-07"
+  ],
+  "goes19_to_16": 1.018866850026116,
+  "sigma_R_frac": 0.018,
+  "form": "ln R = coef0 + coef1 (ace - mean_ace) + coef2 (goes - mean_goes); ace = month mean ln(ACE/CRIS C..Fe flux), goes = ln(month median GOES-16-scale >500 MeV proton flux)",
+  "source": "Fitted to the FAA monthly mean; held-out median 0.8-1.4 %, p95 2.4-3.7 % in R."
+ },
+ "forbush": {
+  "min_month_hours": 600,
+  "source": "hour / month mean of the 17-tube Mawson count; vs the FAA file since 2016-11: median 0.42 %, p95 1.37 %"
+ },
+ "credits": [
+  "Mawson neutron monitor: Australian Antarctic Division (CC BY 4.0), via the Bureau of Meteorology World Data Centre",
+  "ACE/CRIS: NASA ACE Science Center (US government work)",
+  "GOES-16/19 SGPS: NOAA NCEI (US government work)"
+ ]
+}
