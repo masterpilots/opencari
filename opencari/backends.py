@@ -54,6 +54,7 @@ class PointRequest:
     kp: Optional[float] = None
     rv: Optional[float] = None
     forbush: Optional[float] = None
+    faa_maps: bool = False             # the program's cutoff grids only (held at 2010); see METHODS section 2a
 
     def conditions(self) -> dict:
         return {k: v for k, v in dataclasses.asdict(self).items() if v is not None}
@@ -106,7 +107,7 @@ class OursBackend:
         out = []
         for r in reqs:
             kw = dict(year=r.year, month=r.month, day=r.day, hour=r.hour, quantity=r.quantity, particle=r.particle,
-                      overrides=Overrides(kp=r.kp, rv=r.rv, forbush=r.forbush))
+                      overrides=Overrides(kp=r.kp, rv=r.rv, forbush=r.forbush, faa_maps=r.faa_maps))
             if r.alt_ft is not None:
                 res = self.engine.dose_rate(r.lat, r.lon, alt_ft=r.alt_ft, **kw)
             elif r.alt_km is not None:
@@ -162,7 +163,7 @@ def flight_point_requests(prof: fl.Profile, quantity, particle, overrides, strid
     reqs = []
     for t, lat, lon, alt_ft, (y, m, d, h) in fl.sample_profile(prof, stride):
         reqs.append(PointRequest(lat, lon, y, m, d, h, alt_ft=alt_ft, quantity=quantity, particle=particle,
-                                 kp=o.kp, rv=o.rv, forbush=o.forbush))
+                                 kp=o.kp, rv=o.rv, forbush=o.forbush, faa_maps=o.faa_maps))
     return reqs
 
 
@@ -356,7 +357,11 @@ class DualBackend:
             self._n += 1
             if self._n % self.sample == 0:
                 if r.has_reference() and not self._past_table(r.year, r.month):
-                    chosen.append((r, a.value))
+                    v = a.value
+                    if not r.faa_maps and getattr(a.detail, 'cutoff_source', 'faa-grid') in ('open-computed', 'open-forecast'):
+                        # the program holds its 2010 grid: compare it with ours on the same grids (METHODS section 2a)
+                        v = self.ours.points([dataclasses.replace(r, faa_maps=True)])[0].value
+                    chosen.append((r, v))
                 else:
                     skipped += 1
         if skipped:
@@ -382,6 +387,7 @@ class DualBackend:
             self.no_reference += 1
             self.store.note_no_reference(1)
             return a
+        reqs = [dataclasses.replace(q, faa_maps=True) for q in reqs]      # the program's grids (METHODS section 2a)
         ours_stride = sum(x.value for x in self.ours.points(reqs)) * self.flight_stride / 60.0
         cond = {'flight': prof.name, 'origin': prof.origin, 'destination': prof.destination,
                 'date': f'{prof.year:04d}/{prof.month:02d}/{prof.day:02d}', 'hour': prof.hour,

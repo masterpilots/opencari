@@ -119,6 +119,16 @@ range. On held-out months: about 0.3 % in the monthly count (about 2 % in the po
 factor. It needs numpy, and pyhdf and netCDF4 for the fallback. Credit the sources as `open_status.json` and the
 feed headers say.
 
+## Cutoff grids after 2010
+
+The program holds its 2010 cutoff grid for every later date. The engine uses grids for 2015, 2020, 2025 and a 2030
+forecast instead (`data/derived/cutoff_grids/`, METHODS section 2a), made with the program's method in IGRF-14
+(International Association of Geomagnetism and Aeronomy, CC BY 4.0, https://doi.org/10.5281/zenodo.14012303) and
+anchored to the program's 2010 grid; our own 2010 grid matches the program's to 0.007 GV in the median. By 2025
+the field change moves the dose rate at 40,000 ft by 0.4 % in the median and up to 13.7 %. Results say which grid
+they used (`cutoff_source`). For the program's grids alone use `Engine(open_cutoffs=False)` or `faa_maps=True` in
+a request. `tools/cutoffs/` rebuilds the grids (needs numba; hours on many cores).
+
 Solar modulation for 1951-1957 is reconstructed from the published
 modulation-potential series of Usoskin et al. (2017) and is reported as an estimate with a range.
 

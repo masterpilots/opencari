@@ -217,6 +217,7 @@ class FlightResult:
     kp_source: str = 'not-used'            # the least settled Kp source met along the flight (see SOURCE_RANK)
     forbush_source: str = 'not-used'       # same for the Forbush factor
     provisional_minutes: int = 0           # minutes computed on a feed value its source may still revise
+    cutoff_source: str = 'faa-grid'        # 'faa-grid' | 'open-computed' | 'open-forecast': the latest met along the flight
 
     @property
     def provisional(self) -> bool:
@@ -225,7 +226,13 @@ class FlightResult:
         return self.provisional_minutes > 0
 
 
-SOURCE_RANK = {'not-used': 0, 'faa-file': 1, 'feed': 2, 'override': 2, 'none': 3, 'feed-provisional': 4, 'feed-nowcast': 4}
+SOURCE_RANK = {'not-used': 0, 'faa-file': 1, 'feed': 2, 'feed-open': 2, 'override': 2, 'none': 3, 'feed-provisional': 4,
+               'feed-open-provisional': 4, 'feed-nowcast': 4}
+CUT_RANK = {'faa-grid': 0, 'override': 0, 'open-computed': 1, 'open-forecast': 2}
+
+
+def _later_cut(a: str, b: str) -> str:
+    return b if CUT_RANK.get(b, 0) > CUT_RANK.get(a, 0) else a
 
 
 def _worst(a: str, b: str) -> str:
@@ -233,7 +240,7 @@ def _worst(a: str, b: str) -> str:
 
 
 def _is_provisional(r) -> bool:
-    return r.kp_source == 'feed-nowcast' or r.forbush_source == 'feed-provisional'
+    return r.kp_source == 'feed-nowcast' or r.forbush_source in ('feed-provisional', 'feed-open-provisional')
 
 
 def _when(y, mo, d, h0, t_min):
@@ -289,13 +296,14 @@ def integrate_profile(eng: Engine, prof: Profile, quantity='E103', particle=0,
     src = 'faa-table'
     warns: dict = {}
     no_fb: dict = {}; no_kp: dict = {}; n_min = 0
-    kp_src = fb_src = 'not-used'; prov = 0
+    kp_src = fb_src = 'not-used'; prov = 0; cut_src = 'faa-grid'
     for t, lat, lon, alt, (yy, mm, dd, hour_code) in sample_profile(prof, 1, year, month, day, hour):
         r = eng.dose_rate(lat, lon, alt_ft=alt, year=yy, month=mm, day=dd, hour=hour_code,
                           quantity=quantity, particle=particle, overrides=overrides)
         cum += r.value / 60.0
         n_min += 1
         kp_src = _worst(kp_src, r.kp_source); fb_src = _worst(fb_src, r.forbush_source); prov += _is_provisional(r)
+        cut_src = _later_cut(cut_src, r.cutoff_source)
         if r.value_range is not None:
             lo += r.value_range[0] / 60.0; hi += r.value_range[1] / 60.0; src = r.potential_source
         else:
@@ -315,7 +323,7 @@ def integrate_profile(eng: Engine, prof: Profile, quantity='E103', particle=0,
     if no_kp:
         warns[f'no Kp index for {sum(no_kp.values())} of {n_min} minutes (no storm correction): ' + ', '.join(sorted(no_kp))] = True
     return FlightResult(cum, unit.replace('/hr', '').replace('/sec', '/sec*h'), quantity_label, steps, prof,
-                        src, (lo, hi) if src != 'faa-table' else None, tuple(warns), kp_src, fb_src, prov)
+                        src, (lo, hi) if src != 'faa-table' else None, tuple(warns), kp_src, fb_src, prov, cut_src)
 
 
 def integrate_big_compat(eng: Engine, prof: Profile, quantity='E103', particle=0,
@@ -357,7 +365,7 @@ def integrate_big_compat(eng: Engine, prof: Profile, quantity='E103', particle=0
     steps = []
     cum = 0.0
     unit = quantity_label = None
-    kp_src = fb_src = 'not-used'; prov = 0
+    kp_src = fb_src = 'not-used'; prov = 0; cut_src = 'faa-grid'
     for t_min, s, alt, w in pts:
         lat, lon = geodesic.direct(o.lat, o.lon, az1, s) if s > 0 else (o.lat, o.lon)
         yy, mm, dd, hour_code = _when(y, mo, d, h0, t_min)
@@ -366,7 +374,8 @@ def integrate_big_compat(eng: Engine, prof: Profile, quantity='E103', particle=0
         cum += w * r.value / 60.0
         if w > 0:
             kp_src = _worst(kp_src, r.kp_source); fb_src = _worst(fb_src, r.forbush_source); prov += _is_provisional(r)
+            cut_src = _later_cut(cut_src, r.cutoff_source)
         steps.append((t_min, lat, lon, r.depth, r.value, cum))
         unit, quantity_label = r.unit, r.quantity
     return FlightResult(cum, unit.replace('/hr', '').replace('/sec', '/sec*h'), quantity_label, steps, prof,
-                        kp_source=kp_src, forbush_source=fb_src, provisional_minutes=prov)
+                        kp_source=kp_src, forbush_source=fb_src, provisional_minutes=prov, cutoff_source=cut_src)

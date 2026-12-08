@@ -1,0 +1,41 @@
+{
+ "about": "Open effective vertical cutoff rigidity grids at 20 km (GV), 1x1 degree, lat -89..89, lon 0..359 E, for epochs after the FAA program's last grid (IGRF2010). Read by opencari.geomag.CutoffGrids after 2010 (METHODS section 2a).",
+ "method": "Reverse trajectory tracing through the internal geomagnetic field (IGRF-14), vertical incidence at 20 km, effective cutoff = upper cutoff minus the allowed bands of the penumbra, 0.01 GV scan (after Shea, Smart & McCracken 1965 and Smart & Shea, reprinted as Appendix A of DOT/FAA/AM-19/04); smoothed as described for the FAA 2010 grid (5-point running mean in longitude, then 3-point in latitude). Tools: tools/cutoffs/.",
+ "anchoring": "Each grid is the FAA IGRF2010 grid plus (our grid for the epoch minus our grid for 2010), so the engine is continuous at 2010 and only the field change since 2010 is added. Our own 2010 grid (reference settings) matches the FAA grid over all 64,440 cells to a median |dRc| of 0.007 GV, 0.052 GV at the 95th percentile, 0.17 GV at most.",
+ "settings": {
+  "epochs_2015_2030": "fast (RK4 step 0.10 gyroradius, 8,000-step cap)",
+  "epoch_2010": "reference (0.05, 40,000)"
+ },
+ "credit": "IGRF-14: International Association of Geomagnetism and Aeronomy (IAGA), CC BY 4.0, https://doi.org/10.5281/zenodo.14012303",
+ "computed": "8 December 2026",
+ "grids": [
+  {
+   "epoch": 2015.0,
+   "file": "OPEN2015.npz",
+   "forecast": false,
+   "sha256": "44b5331286e1cad47c502e089a3fa4217bbe6d889a2316a6737a8812c90791a2",
+   "field": "IGRF-14 DGRF 2015"
+  },
+  {
+   "epoch": 2020.0,
+   "file": "OPEN2020.npz",
+   "forecast": false,
+   "sha256": "81c67e4c4a2896b1f1578c97321c810b3fa0ea2640da608cb0868c97cfa05763",
+   "field": "IGRF-14 DGRF 2020"
+  },
+  {
+   "epoch": 2025.0,
+   "file": "OPEN2025.npz",
+   "forecast": false,
+   "sha256": "a4e96b44a419388d2205de6df5d59518addc5f3c9f808dd50e0f03376af15bb1",
+   "field": "IGRF-14 IGRF 2025"
+  },
+  {
+   "epoch": 2030.0,
+   "file": "OPEN2030F.npz",
+   "forecast": true,
+   "sha256": "00633baf71bfb41c13ef86b661fc72ef04480cef32f155d2479ee8ee53446b11",
+   "field": "IGRF-14 secular-variation forecast for 2030"
+  }
+ ]
+}

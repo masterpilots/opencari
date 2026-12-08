@@ -148,6 +148,36 @@ winter dips and is not used yet). The constants and their sources are in `data/d
    R_app = R_v (1.00005566 + 2.912e-4 R_v) for R_v ≤ 8.66; R_v (0.77372441 + 2.64169e-2 R_v) for
    8.66 < R_v < 10.4; R_v (1.0343751 + 1.362115e-3 R_v) above.
 
+### 2a. Cutoff grids after 2010, for the current field (`geomag.py`, `tools/cutoffs/`, `data/derived/cutoff_grids/`)
+
+The program's last grid is for 2010 (IGRF2010.1X1); for later dates it holds that grid. Earth's field has moved since
+(the north magnetic pole toward Siberia, the South Atlantic weak spot west and deeper), so for later dates the engine
+blends through open grids for 2015, 2020, 2025 and a 2030 forecast, linear in decimal year as between the program's own
+epochs, and holds the last one after 2030.
+
+- **How they are made.** The program's grids are Smart and Shea's trajectory-traced effective vertical cutoffs at 20 km
+  in the internal field only (the report reprinted as Appendix A of DOT/FAA/AM-19/04; every grid file says "derived from
+  internal magnetic field"). `tools/cutoffs/cutoff_tracer.py` does the same from the published method: a negative particle
+  launched vertically from 20 km through IGRF-14 (IAGA, CC BY 4.0), allowed when it reaches 25 Earth radii, rigidity
+  scanned down in 0.01 GV steps, effective cutoff = upper cutoff minus the allowed bands of the penumbra, then the
+  smoothing described for the 2010 grid (5-point running mean in longitude, 3-point in latitude).
+- **Check against the program.** Our 2010 grid (reference settings) against IGRF2010.1X1 over all 64,440 cells: median
+  |dRc| 0.007 GV, 0.052 GV at the 95th percentile, 0.17 GV at most (25 S, 29 W). At 40,000 ft (January 2020) that is
+  0.01 % of dose in the median, 0.25 % at the 95th percentile, 1.9 % at most.
+- **Anchoring.** Each open grid is the program's 2010 grid plus our change since 2010 (our grid for the epoch minus our
+  2010 grid), so the engine is continuous at 2010 and only the field change is added. The later epochs use the fast
+  settings (RK4 step 0.10 of a gyroradius, 8,000-step cap), which agree with the reference settings within 0.05 GV.
+- **Size of the change, 40,000 ft, January 2020 spectrum, against the program's 2010 grid:** by 2025 median |d| 0.40 %,
+  5.2 % at the 95th percentile, 13.7 % at most (19 N, 70 W); 20 % of cells change by more than 2 %, 5 % by more than 5 %.
+  By region at 37,000 ft: San Juan −8 %, Orlando and Miami −5 %, New York and Boston −4 %, São Paulo, Buenos Aires and
+  Santiago +6.5 to +7 %, Beijing +3 %; London, Madrid, Tokyo, Anchorage, Sydney, Dubai within about 1 %.
+- **Results and switches.** A result says which grids it used: `cutoff_source` = `faa-grid`, `open-computed`, or
+  `open-forecast` when the 2030 forecast grid enters the blend (dates after 2025.0); flights report the latest met.
+  `Overrides(faa_maps=True)` (or `faa_maps` in a service request) uses the program's grids alone, held at 2010, as
+  CARI-7A does; `Engine(open_cutoffs=False)` turns the open grids off for the whole engine. The dual backend always
+  compares the program with the engine on the program's grids, so the comparison measures the reimplementation, not the
+  field update. Nothing here is an FAA product or a measurement: it is the program's method applied to the current field.
+
 ## 3. Altitude, depth and horizon (`atmosphere.py`)
 
 Feet → depth with the shipped `ATMOSPHERE/FT-GM.DAT` (linear in kft); depth → altitude by

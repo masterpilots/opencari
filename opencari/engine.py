@@ -25,6 +25,7 @@ class Overrides:
     kp: float | None = None          # force Kp (storm correction when >= 5)
     rv: float | None = None          # force the effective vertical cutoff at 20 km (GV)
     forbush: float | None = None     # force the Forbush factor
+    faa_maps: bool = False           # use the program's cutoff grids only (held at 2010), as CARI-7A does
 
 
 @dataclasses.dataclass
@@ -49,6 +50,7 @@ class Result:
                                      # primary-spectrum datum (ion x energy), combined in quadrature
     warnings: tuple = ()             # held extrapolations and other things the caller should know
     potential_source: str = 'faa-table'   # 'faa-table' | 'reconstructed-solar-modulation' | 'open-estimate' | 'bon2014-phi'
+    cutoff_source: str = 'faa-grid'       # 'faa-grid' | 'open-computed' | 'open-forecast' (METHODS section 2a)
     kp_source: str = 'not-used'           # dated hours: 'faa-file' | 'feed' | 'feed-nowcast' | 'none' (no storm correction) | 'override'
     forbush_source: str = 'not-used'      # dated runs: 'faa-file' | 'feed' | 'feed-provisional' | 'feed-open' | 'feed-open-provisional' | 'none' (factor 1) | 'override'
     forbush_hours: int = 0                # dated runs: hours with Forbush data (1 for an hourly run, up to 24 for a daily one)
@@ -112,14 +114,15 @@ class ExtFinalTable:
 
 
 class Engine:
-    def __init__(self, data_dir, cache_dir=None, derived_dir=None, ext_final: bool = True, gcr_model: int = 4):
+    def __init__(self, data_dir, cache_dir=None, derived_dir=None, ext_final: bool = True, gcr_model: int = 4,
+                 open_cutoffs: bool = True):
         self.data_dir = pathlib.Path(data_dir)
         self.cache_dir = pathlib.Path(cache_dir) if cache_dir else self.data_dir / '.opencari-cache'
         self.ext_final = ext_final
         self.ext = ExtFinalTable(derived_dir or DERIVED_DIR, int(gcr_model))
         self.tabs = tables.ShowerTables(self.data_dir, self.cache_dir)
         self.atm = atmosphere.Atmosphere(self.data_dir)
-        self.cut = geomag.CutoffGrids(self.data_dir, self.cache_dir)
+        self.cut = geomag.CutoffGrids(self.data_dir, self.cache_dir, open=open_cutoffs)
         self.gcr_model = int(gcr_model)
         if self.gcr_model == 4:
             self.spec = spectrum.HelioIsoSpectrum(self.data_dir, derived_dir or DERIVED_DIR)
@@ -158,7 +161,7 @@ class Engine:
         if ov.rv is not None and ov.rv >= 0:
             rv_q = float(ov.rv)
         else:
-            rv_q = self.cut.rv_quiet(lat, lon, geomag.decimal_year(year, month, day))
+            rv_q = self.cut.rv_quiet(lat, lon, geomag.decimal_year(year, month, day), faa_only=ov.faa_maps)
         kp, kp_src = None, 'not-used'
         if ov.kp is not None and ov.kp >= 0:
             kp, kp_src = float(ov.kp), 'override'
@@ -207,6 +210,14 @@ class Engine:
                          f'{U:.0f} +/- {sigma:.0f} MV from the Mawson neutron monitor or, when it is down, ACE and GOES '
                          f'(METHODS section 1c; see value_range for the dose range)')
         rv_q, rv_s, rv_a, rapp, kp, kp_src = self.cutoffs(lat, lon, year, month, day, ut_hour, h_km, ov)
+        cut_src = 'override' if (ov.rv is not None and ov.rv >= 0) else \
+            self.cut.source(geomag.decimal_year(year, month, day), faa_only=ov.faa_maps)
+        if cut_src in (geomag.SRC_OPEN, geomag.SRC_FORECAST):
+            last = int(self.cut.epochs[self.cut.n_faa - 1])
+            warns.append(f'cutoff map from the open grids computed for epochs after {last} (IGRF-14; METHODS section 2a)'
+                         + ('; the date is past the last computed epoch, so the IGRF forecast grid enters'
+                            if cut_src == geomag.SRC_FORECAST else '')
+                         + '; Overrides(faa_maps=True) gives the program\'s grids')
         W = float(self.atm.sky_weight(h_km))
         fb_src, fb_hours = 'not-used', 0
         if ov.forbush is not None and ov.forbush > 0:
@@ -250,4 +261,4 @@ class Engine:
         return Result(val, response.UNITS[quantity], response.QUANTITY_LABEL[quantity], pname, X, h_km,
                       rv_q, rv_s, rv_a, rapp, W, U, fb, kp, parts, ext, sigma_prog, tuple(warns),
                       potential_source=src, potential_sigma=sigma, value_range=vrange,
-                      kp_source=kp_src, forbush_source=fb_src, forbush_hours=fb_hours)
+                      kp_source=kp_src, forbush_source=fb_src, forbush_hours=fb_hours, cutoff_source=cut_src)

@@ -12,6 +12,11 @@
   CC BY 4.0), with ACE/CRIS and GOES as the monthly fallback. Results for those months carry
   `potential_source = 'open-estimate'`, a sigma and a dose range; hours carry `forbush_source = 'feed-open'`.
   The program's own files and the FAA's published table always come first.
+- Geomagnetic cutoff grids after 2010: the program holds its 2010 grid for every later date; the engine now uses
+  grids for 2015, 2020, 2025 and a 2030 forecast made with the program's method (trajectory tracing in IGRF-14,
+  IAGA, CC BY 4.0), each anchored to the program's 2010 grid (METHODS section 2a). Results carry `cutoff_source`
+  (`faa-grid`, `open-computed`, `open-forecast`). `Engine(open_cutoffs=False)` or a request's `faa_maps=True`
+  gives the program's grids alone; comparisons with the program always use them. The tracer is in `tools/cutoffs/`.
 
 ## 0.2.2
 

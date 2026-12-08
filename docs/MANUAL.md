@@ -52,7 +52,8 @@ model 3), `potential_sigma` (MV) and `value_range` (the dose at U ± σ), both o
 open-estimate months (METHODS §1a, §1c); for dated runs `kp_source`, `forbush_source`
 (`faa-file`, `feed`, `feed-nowcast`, `feed-provisional`, `feed-open`, `feed-open-provisional`, `none`,
 `override`) and `forbush_hours` (METHODS §1b, §1c), and
-`provisional` (True when the hour used GFZ's nowcast Kp or a provisional Forbush hour, Oulu's or Mawson's: the dose may change
+`cutoff_source` (`faa-grid`, `open-computed` or `open-forecast`: the program's cutoff grids or, after 2010, the open grids for the
+current field; `Overrides(faa_maps=True)` keeps the program's grids, METHODS §2a), `provisional` (True when the hour used GFZ's nowcast Kp or a provisional Forbush hour, Oulu's or Mawson's: the dose may change
 slightly once the definitive values are published, about a month later; the program's own files and the
 definitive feed are final). A `FlightResult` carries the same: `kp_source` and `forbush_source` (the least
 settled source met along the flight), `provisional` and `provisional_minutes`.

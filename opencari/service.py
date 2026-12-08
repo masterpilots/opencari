@@ -49,7 +49,8 @@ def _point_request(d: dict) -> B.PointRequest:
                           day=int(d.get('day', 0)), hour=_hour_code(d),
                           alt_ft=d.get('alt_ft'), alt_km=d.get('alt_km'), depth=d.get('depth'),
                           quantity=d.get('quantity', 'E103'), particle=int(d.get('particle', 0)),
-                          kp=d.get('kp'), rv=d.get('rv'), forbush=d.get('forbush'))
+                          kp=d.get('kp'), rv=d.get('rv'), forbush=d.get('forbush'),
+                          faa_maps=bool(d.get('faa_maps', False)))
 
 
 def _answer_json(a: B.PointAnswer, detail: bool) -> dict:
@@ -60,6 +61,7 @@ def _answer_json(a: B.PointAnswer, detail: bool) -> dict:
     if r is not None:
         # always: where the solar modulation came from, and anything estimated or held
         out['potential_source'] = r.potential_source
+        out['cutoff_source'] = getattr(r, 'cutoff_source', 'faa-grid')
         if r.kp_source != 'not-used' or r.forbush_source != 'not-used':
             out['kp_source'] = r.kp_source; out['forbush_source'] = r.forbush_source
             out['provisional'] = r.provisional      # True: a feed value its source may still revise; recompute later
@@ -161,11 +163,13 @@ class Handler(BaseHTTPRequestHandler):
                 prof = fl.Profile(name=body.get('name', ''), year=int(body['year']), month=int(body['month']),
                                   day=int(body.get('day', 0)), hour=_hour_code(body), waypoints=wps,
                                   origin=body.get('origin', ''), destination=body.get('destination', ''))
-                o = Overrides(kp=body.get('kp'), rv=body.get('rv'), forbush=body.get('forbush'))
+                o = Overrides(kp=body.get('kp'), rv=body.get('rv'), forbush=body.get('forbush'),
+                              faa_maps=bool(body.get('faa_maps', False)))
                 a = be.flight(prof, quantity=body.get('quantity', 'E103'), particle=int(body.get('particle', 0)), overrides=o)
                 out = {'dose': a.dose, 'unit': a.unit, 'quantity': a.quantity, 'source': a.source, 'minutes': prof.minutes}
                 if a.result is not None and getattr(a.result, 'potential_source', None):
                     out['potential_source'] = a.result.potential_source
+                    out['cutoff_source'] = getattr(a.result, 'cutoff_source', 'faa-grid')
                     if a.result.kp_source != 'not-used' or a.result.forbush_source != 'not-used':
                         out['kp_source'] = a.result.kp_source; out['forbush_source'] = a.result.forbush_source
                         out['provisional'] = a.result.provisional

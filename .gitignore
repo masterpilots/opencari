@@ -1,6 +1,0 @@
-__pycache__/
-*.pyc
-.pytest_cache/
-.opencari-cache/
-data/feed/*.txt
-data/feed/*.json

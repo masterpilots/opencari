@@ -23,7 +23,7 @@ pytestmark = pytest.mark.skipif(not (DATA / 'SHOWERS').is_dir(), reason='CARI-7A
 
 @pytest.fixture(scope='module')
 def eng():
-    return opencari.Engine(DATA)
+    return opencari.Engine(DATA, open_cutoffs=False)          # compared with the FAA program: its grids
 
 
 def test_points(eng):
@@ -63,7 +63,7 @@ def test_flights(eng):
 
 
 def test_model3():
-    eng3 = opencari.Engine(DATA, gcr_model=3)
+    eng3 = opencari.Engine(DATA, gcr_model=3, open_cutoffs=False)
     ref = json.load(open(HERE / 'reference' / 'points_model3.json'))['points']
     rel = []
     for p in ref:

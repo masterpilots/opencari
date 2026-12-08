@@ -33,7 +33,7 @@ def big_text(c):
 
 @pytest.fixture(scope='module')
 def eng():
-    return opencari.Engine(DATA)
+    return opencari.Engine(DATA, open_cutoffs=False)          # compared with the FAA program: its grids
 
 
 @pytest.mark.parametrize('c', REF['cases'], ids=[c['id'] for c in REF['cases']])

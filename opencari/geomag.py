@@ -63,8 +63,18 @@ def decimal_year(year: int, month: int, day: int) -> float:
     return year + doy / 365.0
 
 
+OPEN_DIR = pathlib.Path(__file__).resolve().parent.parent / 'data' / 'derived' / 'cutoff_grids'
+SRC_FAA = 'faa-grid'
+SRC_OPEN = 'open-computed'
+SRC_FORECAST = 'open-forecast'
+
+
 class CutoffGrids:
-    def __init__(self, data_dir, cache_dir=None):
+    """The program's grids (1965-2010), then, unless open=False, the open grids computed for later epochs
+    (data/derived/cutoff_grids/, METHODS section 2a): same method, IGRF-14 field. Linear in decimal year between
+    epochs; held at the last epoch after it. faa_only=True in rv_quiet() uses the program's grids alone."""
+
+    def __init__(self, data_dir, cache_dir=None, open: bool = True, open_dir=None):
         d = pathlib.Path(data_dir) / 'CUTOFFS'
         cache_dir = pathlib.Path(cache_dir) if cache_dir else pathlib.Path(data_dir) / '.opencari-cache'
         cache_dir.mkdir(parents=True, exist_ok=True)
@@ -75,6 +85,19 @@ class CutoffGrids:
         else:
             self.grids = np.stack([parse_grid(d / EPOCH_FILES[int(e)]) for e in self.epochs])
             np.savez_compressed(cache, grids=self.grids)
+        self.n_faa = len(self.epochs)
+        self.open_kind: dict[float, str] = {}
+        od = pathlib.Path(open_dir) if open_dir else OPEN_DIR
+        man = od / 'manifest.json'
+        if open and man.exists():
+            import json
+            m = json.loads(man.read_text())
+            extra = sorted((float(g['epoch']), g) for g in m['grids'] if float(g['epoch']) > self.epochs[-1])
+            if extra:
+                more = [np.load(od / g['file'])['smooth'] for _, g in extra]
+                self.epochs = np.concatenate([self.epochs, [e for e, _ in extra]])
+                self.grids = np.concatenate([self.grids, np.stack(more)])
+                self.open_kind = {e: (SRC_FORECAST if g.get('forecast') else SRC_OPEN) for e, g in extra}
 
     def rv_epoch(self, ei: int, lat: float, lon: float) -> float:
         """Bilinear interpolation on the 1x1 grid of epoch index ei."""
@@ -89,9 +112,18 @@ class CutoffGrids:
         return ((1 - fi) * ((1 - fj) * g[r0, j0] + fj * g[r0, j1]) +
                 fi * ((1 - fj) * g[r1, j0] + fj * g[r1, j1]))
 
-    def rv_quiet(self, lat: float, lon: float, dec_year: float) -> float:
+    def source(self, dec_year: float, faa_only: bool = False) -> str:
+        """Which grids a date's cutoff comes from: 'faa-grid', 'open-computed' or 'open-forecast' (a forecast epoch
+        enters the interpolation)."""
+        if faa_only or not self.open_kind or dec_year <= self.epochs[self.n_faa - 1]:
+            return SRC_FAA
+        later = [e for e in self.open_kind if e >= dec_year]
+        nxt = min(later) if later else max(self.open_kind)
+        return self.open_kind[nxt]
+
+    def rv_quiet(self, lat: float, lon: float, dec_year: float, faa_only: bool = False) -> float:
         """Vertical cutoff at 20 km, linear in decimal year between epochs, clamped outside."""
-        e = self.epochs
+        e = self.epochs[:self.n_faa] if faa_only else self.epochs
         if dec_year <= e[0]:
             return self.rv_epoch(0, lat, lon)
         if dec_year >= e[-1]:
