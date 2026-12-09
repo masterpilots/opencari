@@ -263,10 +263,15 @@ def main(argv=None):
     lastm = tuple(int(v) for v in a.last.split('-')) if a.last else (today.year, today.month)
     mdir = pathlib.Path(a.mawson_dir) if a.mawson_dir else cache / 'mawson'
     status = {'run': dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds'), 'first_month': '%04d-%02d' % first}
+    flast = file_last_month(a.data)
+    fb_first = (flast[0] + (flast[1] == 12), 1 if flast[1] == 12 else flast[1] + 1)   # the Forbush file can end before the table
+    if a.first:
+        fb_first = first
+    status['forbush_first_month'] = '%04d-%02d' % fb_first
     rc = 0
     try:
         if not a.mawson_dir:
-            fetch_mawson(mdir, dt.date(first[0], first[1], 1), today, status)
+            fetch_mawson(mdir, dt.date(*min(first, fb_first), 1), today, status)
     except Exception as e:
         status['mawson_error'] = f'{type(e).__name__}: {e}'
         rc = 1
@@ -287,7 +292,8 @@ def main(argv=None):
     for t, c in apty.items():
         d = dt.datetime.fromtimestamp(t, dt.timezone.utc)
         abym.setdefault((d.year, d.month), {})[t] = c
-    for y, m in months(first, lastm):
+    for y, m in months(min(first, fb_first), lastm):
+        pot_month = (y, m) >= first
         running = (y, m) == (today.year, today.month)
         n_hours_month = ((dt.date(y + (m == 12), 1 if m == 12 else m + 1, 1) - dt.date(y, m, 1)).days * 24
                          if not running else (today - dt.date(y, m, 1)).days * 24 + 24)
@@ -303,6 +309,8 @@ def main(argv=None):
                 ts = dt.datetime.fromtimestamp(t, dt.timezone.utc)
                 fb.append(f'{ts.year:04d} {ts.month:02d} {ts.day:02d} {ts.hour:02d} {c:.2f} {M:.2f} {c / M:.5f} {fl}')
         flag = 'P' if running else 'F'
+        if not pot_month:
+            continue
         if use_apty:
             R = M * gain
             src, sig_frac = 'Y', C['apatity']['sigma_R_frac']
