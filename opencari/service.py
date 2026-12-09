@@ -129,6 +129,12 @@ class Handler(BaseHTTPRequestHandler):
                 since = q.get('since', [None])[0]
                 limit = int(q.get('limit', ['1000'])[0])
                 return self._send(200, {'rows': be.store.list(since, limit, table='comparisons')})
+            if u.path == '/map-effect' and isinstance(be, B.DualBackend):
+                # current-field cutoff grids against the program's grids, on the sampled answers (METHODS section 2a)
+                since = q.get('since', [None])[0]
+                limit = int(q.get('limit', ['200'])[0])
+                return self._send(200, {'summary': be.store.map_effect_summary(since),
+                                        'rows': be.store.list(since, limit, table='map_effect')})
             if u.path == '/stats' and isinstance(be, B.DualBackend):
                 return self._send(200, {'days': be.store.stats()})
             return self._send(404, {'error': 'not found'})

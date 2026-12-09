@@ -61,7 +61,7 @@ class Result:
     def provisional(self) -> bool:
         """True when a dated-hour input came from a feed value that its source may still revise: GFZ's
         nowcast Kp (replaced by the definitive value about a month later) or a provisional Forbush
-        hour (Oulu or Mawson). The program's own files and the definitive feed are final; recompute once this is False.
+        hour (Oulu, Apatity or Mawson). The program's own files and the definitive feed are final; recompute once this is False.
         An open-estimate potential is never final in that sense: see potential_source and potential_sigma."""
         return self.kp_source == 'feed-nowcast' or self.forbush_source in ('feed-provisional', 'feed-open-provisional')
 
@@ -207,7 +207,7 @@ class Engine:
         elif src == spectrum.SOURCE_OPEN:
             warns.append(f'solar modulation for {year:04d}/{month:02d} is an estimate from open data (the program\'s '
                          f'table ends {self.spec.hp.latest_table()[0]:04d}/{self.spec.hp.latest_table()[1]:02d}): '
-                         f'{U:.0f} +/- {sigma:.0f} MV from the Mawson neutron monitor or, when it is down, ACE and GOES '
+                         f'{U:.0f} +/- {sigma:.0f} MV from the Apatity neutron monitor (NMDB), or Mawson, or ACE and GOES when both are down '
                          f'(METHODS section 1c; see value_range for the dose range)')
         rv_q, rv_s, rv_a, rapp, kp, kp_src = self.cutoffs(lat, lon, year, month, day, ut_hour, h_km, ov)
         cut_src = 'override' if (ov.rv is not None and ov.rv >= 0) else \
@@ -237,7 +237,7 @@ class Engine:
             elif fb_src in (spaceweather.SRC_FEED_PROVISIONAL, spaceweather.SRC_FEED_OPEN_PROVISIONAL):
                 warns.append('Forbush factor relative to the current month\'s mean so far (provisional)')
             if fb_src in (spaceweather.SRC_FEED_OPEN, spaceweather.SRC_FEED_OPEN_PROVISIONAL):
-                warns.append('Forbush factor from the Mawson neutron monitor (open data), not the program\'s Apatity record')
+                warns.append('Forbush factor from the open neutron-monitor feed (Apatity via NMDB, or Mawson), not the program\'s file')
             if ut_hour is None and 0 < fb_hours < 24 and (ov.forbush is None or ov.forbush <= 0):
                 warns.append(f'Forbush daily mean from {fb_hours} of 24 hours')
         resp = self.response(quantity, particle)

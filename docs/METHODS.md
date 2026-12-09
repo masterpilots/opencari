@@ -110,22 +110,31 @@ Jul 2026 to 0.23 MV median; five months of 2024–2025 were not refreshed after 
 Forbush factor is each hour's count over that mean (§1b). The executable only reads the table.
 (`calib/open_inputs.md`; the table analysis is script s24 of the paper's dataset.)
 
-Apatity's data are not licensed for commercial use, so after the package's last month the engine reads two
-feed files rebuilt from open data by `tools/openfeed_update.py` (daily, after the Kp feed):
+After the package's last month the engine reads two feed files rebuilt from open data by
+`tools/openfeed_update.py` (daily, after the Kp feed):
 
-- `potential_feed.txt` (YYYY MM U sigma src cover R flag): R on Apatity's scale from the Mawson neutron monitor
+- `potential_feed.txt` (YYYY MM U sigma src cover R flag): first from Apatity itself, through NMDB (hourly counts
+  corrected for pressure and efficiency; the Polar Geophysical Institute allows this use with credit to the Apatity
+  NM station and the Institute, 9 Dec 2026). NMDB's Apatity is not the program's feed of the same monitor: the
+  monthly ratio between them drifts by about 4 % over 2011–2026 and scatters 0.6 % month to month, so R = NMDB month
+  mean × the median ratio over the package's last 6 months, worked out at run time from the package. Held out
+  against the program's file, R is within 0.12–0.25 % (median) and 0.8–1.5 % (95th percentile) at 1 to 12 months
+  ahead; on the first months after the package (Aug–Oct 2026) U is 14–21 MV above the FAA table; sigma 0.7 % of R,
+  src Y. When Apatity covers less than 70 % of a month, R on Apatity's scale from the Mawson neutron monitor
   (Australian Antarctic Division, CC BY 4.0; the Bureau of Meteorology's day files with per-tube counts),
   then U = curve(R). The 17-tube count is rebuilt tube by tube: pressure-corrected minutes (the files' own
   coefficient 0.9852 %/mmHg about 737.43 mmHg), a robust screen of minutes, hours and whole tube-days (1.5 %
   tolerance), and the healthy tubes scaled by their fixed shares, so tube dropouts do not move the level.
   ln R = gain + ln M + two seasonal harmonics (M = the month's mean Mawson count; gain and season fitted to the
   FAA monthly mean, Sep 2020 – Jul 2026). Held out, R is within 0.25–0.36 % (median) and 0.86 % (95th
-  percentile), U within 9–19 MV median, about 2 %; sigma is 0.6 % of R. When Mawson covers less than 70 % of a
+  percentile), U within 9–19 MV median, about 2 %; sigma is 0.6 % of R, src M. When neither monitor covers 70 % of a
   month, R comes from ACE/CRIS heavy ions (NASA) and GOES-19 >500 MeV protons (NOAA; GOES-16 scale), log-linear:
-  0.8–1.4 % median, 2.4–3.7 % p95 in R, 5–7 % in U; sigma 1.8 % of R. src M or A, flag P for the running month.
-- `forbush_open_feed.txt`, in the format of forbush_feed.txt: Mawson's hour over its month mean. Against the
-  program's file since Nov 2016: 0.42 % median, 1.37 % p95, no time lag (backtest Oct 2024 – Jul 2026: 0.45 %,
-  1.63 %). Solar proton events (ground-level enhancements) are larger at Mawson than at Apatity.
+  0.8–1.4 % median, 2.4–3.7 % p95 in R, 5–7 % in U; sigma 1.8 % of R, src A. Flag P for the running month.
+- `forbush_open_feed.txt`, in the format of forbush_feed.txt: the hour over its month mean, from the monitor the
+  month's potential used. Apatity (NMDB) against the program's file, 2011–2026: 0.12 % median, 0.54 % p95 (0.007 %
+  median in 2011–2013, 0.13–0.21 % a year in 2014–2025, 0.39 % in 2026). Mawson since Nov 2016: 0.42 % median, 1.37 % p95, no time lag
+  (backtest Oct 2024 – Jul 2026: 0.45 %, 1.63 %); solar proton events (ground-level enhancements) are larger at
+  Mawson than at Apatity.
 
 The engine reads the program's files first, then the opt-in Oulu Forbush feed (§1b), then these. A month from
 the potential feed has `potential_source = 'open-estimate'`, `potential_sigma`, a `value_range` for U ± sigma

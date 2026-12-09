@@ -23,15 +23,26 @@ the Mawson cleaning is implemented in the engine (`openinputs.py`); first passes
 - Oulu tracks U well only because it sits near Apatity in latitude and cutoff.
 
 ## The open replacement
-- **Monthly (src M):** Mawson 17-tube count, cleaned tube by tube (no outside input in the tube era), then
+- **First choice since 9 Dec 2026: Apatity itself, through NMDB (src Y).** The Polar Geophysical Institute allows
+  this use with credit to the Apatity NM station and the Institute (Y. Balabin, email of 9 Dec 2026).
+  - NMDB's Apatity (hourly, corrected for pressure and efficiency) is not the program's feed of the same monitor:
+    the FAA/NMDB monthly ratio moves from 41.5 (2011) to 43.2 (2026), 0.62 % month to month. Hourly factor (hour /
+    month mean): 0.12 % median, 0.54 % p95 over 134,848 hours (0.007 % in 2011–2013, 0.13–0.21 % a year in 2014–2025, 0.39 % in 2026; paper script s26).
+  - Monthly: R = NMDB month mean × median FAA/NMDB ratio of the package's last 6 months (run time, from the package).
+    With the gain frozen at a cut and applied 1–12 months ahead (2014–2026): 0.12–0.25 % median, 0.8–1.5 % p95,
+    3.8 % max. Aug–Oct 2026 (the FAA's first months after the package):
+    663/659/636 MV against 642/639/622 (+14 to +21 MV; sigma 28–29 MV). The ACE/GOES fallback that was in use for
+    those months (Mawson down) gave 683/667/654.
+  - The NMDB download and the comparison scripts are kept private (not part of the release).
+- **Monthly (src M, Apatity under 70 % of the month):** Mawson 17-tube count, cleaned tube by tube (no outside input in the tube era), then
   ln R = −0.67066 + ln M + seasonal terms (−0.54 % in January to +0.78 % in April), U = curve(R).
   - Held out: R within 0.25–0.36 % median, 0.86 % p95; U 9–19 MV median, about 2 %.
   - Backtest of the tool, Oct 2024 – Jul 2026 (in-sample constants): 12 Mawson months, 20 MV median (2.4 %),
     38.6 MV max; 9 of 12 within sigma.
-- **Monthly fallback (src A, Mawson under 70 % of the month):** ACE/CRIS + GOES-19 SGPS (GOES-16 scale).
+- **Monthly fallback (src A, both monitors under 70 % of the month):** ACE/CRIS + GOES-19 SGPS (GOES-16 scale).
   - Held out: R within 0.8–1.4 % median, U within 5–7 %.
   - Backtest: 10 months, 40 MV median (4.0 %), 119 MV max (2026-01, Mawson 16 %); 9 of 10 within sigma.
-- **Hourly:** Mawson hour / month mean. 0.42 % median, 1.37 % p95 since 2016-11; backtest 0.45 % and 1.63 %
+- **Hourly:** the same monitor's hour / month mean (Apatity above); Mawson: 0.42 % median, 1.37 % p95 since 2016-11; backtest 0.45 % and 1.63 %
   over 9,219 hours.
 - **Mawson eras (the Bureau's quick-look files):**
   - 2013-02/03: 12 tubes.

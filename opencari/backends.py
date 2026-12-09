@@ -210,6 +210,11 @@ class DiscrepancyStore:
                 conditions TEXT, ours_version TEXT, faa_version TEXT)''')
             c.execute('CREATE INDEX IF NOT EXISTS comparisons_ts ON comparisons (ts)')
             c.execute('CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)')
+            # how much the current-field cutoff grids change each sampled answer against the program's grids (METHODS 2a)
+            c.execute('''CREATE TABLE IF NOT EXISTS map_effect (
+                id INTEGER PRIMARY KEY, ts TEXT, kind TEXT, quantity TEXT, current REAL, faa_maps REAL, rel REAL,
+                cutoff_source TEXT, conditions TEXT, ours_version TEXT)''')
+            c.execute('CREATE INDEX IF NOT EXISTS map_effect_ts ON map_effect (ts)')
 
     def _conn(self):
         return sqlite3.connect(self.path, timeout=5.0)
@@ -289,9 +294,39 @@ class DiscrepancyStore:
             self.failures += 1
             self.last_failure = f'{now.isoformat(timespec="seconds")}: {type(e).__name__}: {e}'
 
+    def record_map_effect(self, kind: str, current: float, faa_maps: float, cutoff_source: str, conditions: dict,
+                          ours_version: str):
+        """Store the change the current-field grids make to one answer (current / program's grids - 1); failures counted."""
+        rel = (current / faa_maps - 1.0) if faa_maps else float('inf')
+        now = dt.datetime.now(dt.timezone.utc)
+        try:
+            with self.lock, self._conn() as c:
+                c.execute('INSERT INTO map_effect (ts, kind, quantity, current, faa_maps, rel, cutoff_source, conditions, ours_version) '
+                          'VALUES (?,?,?,?,?,?,?,?,?)',
+                          (now.isoformat(timespec='seconds'), kind, conditions.get('quantity', 'E103'), current, faa_maps, rel,
+                           cutoff_source, json.dumps(compact_conditions(conditions), sort_keys=True, separators=(',', ':')),
+                           ours_version))
+        except Exception as e:
+            self.failures += 1
+            self.last_failure = f'{now.isoformat(timespec="seconds")}: {type(e).__name__}: {e}'
+        return rel
+
+    def map_effect_summary(self, since: str | None = None) -> dict:
+        """Count, median, 95th percentile and maximum of |rel| in percent, by kind."""
+        with self._conn() as c:
+            q = 'SELECT kind, rel FROM map_effect' + (' WHERE ts >= ?' if since else '')
+            rows = c.execute(q, ((since,) if since else ())).fetchall()
+        out = {}
+        for kind in sorted({k for k, _ in rows}):
+            v = sorted(abs(r) * 100 for k, r in rows if k == kind)
+            n = len(v)
+            out[kind] = {'n': n, 'median_abs_pct': round(v[n // 2], 3), 'p95_abs_pct': round(v[min(n - 1, int(0.95 * n))], 3),
+                         'max_abs_pct': round(v[-1], 3)}
+        return out
+
     def list(self, since: str | None = None, limit: int = 1000, table: str = 'discrepancies') -> list[dict]:
-        if table not in ('discrepancies', 'comparisons'):
-            raise ValueError('table must be discrepancies or comparisons')
+        if table not in ('discrepancies', 'comparisons', 'map_effect'):
+            raise ValueError('table must be discrepancies, comparisons or map_effect')
         with self._conn() as c:
             c.row_factory = sqlite3.Row
             q = f'SELECT * FROM {table}' + (' WHERE ts >= ?' if since else '') + ' ORDER BY id DESC LIMIT ?'
@@ -311,7 +346,7 @@ class DiscrepancyStore:
     def counts(self) -> dict:
         """Row counts and the file size (for /health)."""
         with self._conn() as c:
-            n = {t: c.execute(f'SELECT COUNT(*) FROM {t}').fetchone()[0] for t in ('comparisons', 'discrepancies', 'stats')}
+            n = {t: c.execute(f'SELECT COUNT(*) FROM {t}').fetchone()[0] for t in ('comparisons', 'discrepancies', 'stats', 'map_effect')}
         n['bytes'] = self.path.stat().st_size if self.path.exists() else 0
         return n
 
@@ -358,9 +393,11 @@ class DualBackend:
             if self._n % self.sample == 0:
                 if r.has_reference() and not self._past_table(r.year, r.month):
                     v = a.value
-                    if not r.faa_maps and getattr(a.detail, 'cutoff_source', 'faa-grid') in ('open-computed', 'open-forecast'):
+                    src = getattr(a.detail, 'cutoff_source', 'faa-grid')
+                    if not r.faa_maps and src in ('open-computed', 'open-forecast'):
                         # the program holds its 2010 grid: compare it with ours on the same grids (METHODS section 2a)
                         v = self.ours.points([dataclasses.replace(r, faa_maps=True)])[0].value
+                        self.store.record_map_effect('point', a.value, v, src, r.conditions(), self.ours.version)
                     chosen.append((r, v))
                 else:
                     skipped += 1
@@ -387,8 +424,16 @@ class DualBackend:
             self.no_reference += 1
             self.store.note_no_reference(1)
             return a
+        src = getattr(a.result, 'cutoff_source', 'faa-grid') if getattr(a, 'result', None) is not None else 'faa-grid'
+        open_reqs = reqs
         reqs = [dataclasses.replace(q, faa_maps=True) for q in reqs]      # the program's grids (METHODS section 2a)
         ours_stride = sum(x.value for x in self.ours.points(reqs)) * self.flight_stride / 60.0
+        if src in ('open-computed', 'open-forecast') and not (overrides and overrides.faa_maps):
+            cur = sum(x.value for x in self.ours.points(open_reqs)) * self.flight_stride / 60.0
+            self.store.record_map_effect('flight', cur, ours_stride, src,
+                                         {'flight': prof.name, 'origin': prof.origin, 'destination': prof.destination,
+                                          'date': f'{prof.year:04d}/{prof.month:02d}/{prof.day:02d}', 'quantity': quantity},
+                                         self.ours.version)
         cond = {'flight': prof.name, 'origin': prof.origin, 'destination': prof.destination,
                 'date': f'{prof.year:04d}/{prof.month:02d}/{prof.day:02d}', 'hour': prof.hour,
                 'quantity': quantity, 'particle': particle, 'stride_min': self.flight_stride,

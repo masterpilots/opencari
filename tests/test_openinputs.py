@@ -89,3 +89,17 @@ def test_engine_reads_open_feeds(tmp_path):
     fb = spaceweather.Forbush(PKG, cache_dir=tmp_path, feed=tmp_path)
     assert fb.lookup_hour(2026, 8, 10, 5) == (pytest.approx(0.99237), spaceweather.SRC_FEED_OPEN)
     assert fb.lookup_hour(2026, 7, 10, 5)[1] == spaceweather.SRC_FILE   # inside the program's file: ignored
+
+
+def test_apatity_parse_and_despike():
+    """NMDB NEST rows -> hourly counts; nulls dropped; a lone spike removed, ordinary hours kept."""
+    from opencari import openinputs as oi
+    rows = ['2024-01-01 %02d:00:00;%s' % (h, v) for h, v in enumerate(['161.2', '161.5', 'null', '160.9'] + ['161.0'] * 20)]
+    rows[10] = '2024-01-01 10:00:00;990.0'
+    h = oi.apatity_parse('# header\n' + '\n'.join(rows))
+    assert len(h) == 23                      # the null hour is gone
+    d = oi.despike(h)
+    assert len(d) == 22 and max(d.values()) < 162
+    c = oi.constants()['apatity']
+    assert c['coverage_needed'] == 0.7 and c['gain_months'] == 6
+    assert any('Polar Geophysical Institute' in x for x in oi.constants()['credits'])

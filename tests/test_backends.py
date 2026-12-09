@@ -98,4 +98,28 @@ def test_store_failure_is_counted_not_raised(tmp_path):
             return [B.PointAnswer(r.lat, 'microSv/hr', 'E103', 'faa') for r in reqs]
     be = B.DualBackend(B.OursBackend(DATA), NoFaa(), st, asynchronous=False)
     a = be.points([B.PointRequest(45, -70, 2010, 6, alt_ft=37000)])
-    assert len(a) == 1 and a[0].value > 0 and st.failures == 3 and be.errors == 0
+    assert len(a) == 1 and a[0].value > 0 and st.failures == 4 and be.errors == 0   # 2010-06 uses the 2015 grid: one more (map-effect) write fails too
+
+
+def test_map_effect_logged(tmp_path):
+    """Answers on the current-field grids record their change against the program's grids (METHODS 2a)."""
+    ours = B.OursBackend(DATA)
+
+    class EchoFaa:
+        name = 'faa'; version = 'echo'
+        def points(self, reqs):
+            return [B.PointAnswer(ours.points([r])[0].value, 'microSv/hr', r.quantity, 'faa') for r in reqs]
+
+    st = B.DiscrepancyStore(tmp_path / 'm.sqlite')
+    be = B.DualBackend(ours, EchoFaa(), st, asynchronous=False)
+    be._past_table = lambda y, m: False                  # treat the month as inside the program's table
+    a = be.points([B.PointRequest(18.4, -66.0, 2024, 6, alt_ft=37000), B.PointRequest(45, -70, 2005, 6, alt_ft=37000)])
+    rows = st.list(table='map_effect')
+    assert len(rows) == 1 and rows[0]['kind'] == 'point' and rows[0]['current'] == a[0].value
+    assert rows[0]['rel'] < -0.02                         # San Juan: the cutoff has risen since 2010
+    assert st.counts()['map_effect'] == 1 and st.map_effect_summary()['point']['n'] == 1
+    prof = fl.Profile('t', 2024, 6, 15, 12, [fl.Waypoint(18.44, -66.0, 0, 0), fl.Waypoint(30, -70, 37000, 60),
+                                             fl.Waypoint(42.36, -71.0, 0, 180)], 'TJSJ', 'KBOS')
+    be.flight(prof)
+    s = st.map_effect_summary()
+    assert s['flight']['n'] == 1 and s['flight']['max_abs_pct'] > 0.5

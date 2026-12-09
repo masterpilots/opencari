@@ -2,13 +2,14 @@
 
 The program's monthly heliocentric potential U is a fixed curve of one number: the month's mean hourly count of the
 Apatity neutron monitor on the scale of FORBUSH/FORBUSH.DAT (column 6, R). Its hourly Forbush factor is each hour's
-count over that mean. Apatity's data are not licensed for commercial use, so past the package's last month this
-module rebuilds both from open data:
+count over that mean. Past the package's last month this module rebuilds both from open data:
 
+  R from Apatity itself, through NMDB, put on the file's scale with a gain worked out at run time from the package's
+    last months (the station allows this use with credit; Y. Balabin, Polar Geophysical Institute, 9 Dec 2026).
   R from the Mawson neutron monitor (Australian Antarctic Division, CC BY 4.0), cleaned tube by tube and put on the
-    Apatity scale with a fitted gain and seasonal term; U = curve(R).
-  R from ACE/CRIS heavy ions and GOES >500 MeV protons (NASA, NOAA) when Mawson covers less than 70 % of a month.
-  The hourly factor from Mawson's hour over its month mean.
+    Apatity scale with a fitted gain and seasonal term, when Apatity covers less than 70 % of a month; U = curve(R).
+  R from ACE/CRIS heavy ions and GOES >500 MeV protons (NASA, NOAA) when neither monitor covers 70 % of a month.
+  The hourly factor from the same monitor's hour over its month mean.
 
 Pure functions, no network: tools/openfeed_update.py fetches the data and writes the feed files the engine reads.
 Constants: data/derived/open_inputs.json (with their sources and test results).
@@ -154,3 +155,35 @@ def mawson_hourly(t, p, tubes):
             continue
         out[int(uh[k]) * 3600] = float(np.nansum(mean[k, o]) / np.nansum(w[o]))
     return out
+
+def apatity_parse(text: str) -> dict:
+    """NMDB NEST ascii rows 'YYYY-MM-DD HH:MM:SS;value' (hour starts, UTC) -> {hour_epoch: count}; 'null' and <=0 dropped."""
+    import datetime as _dt
+    out = {}
+    for ln in text.splitlines():
+        p = ln.strip().split(';')
+        if len(p) < 2:
+            continue
+        try:
+            v = float(p[1])
+            t = _dt.datetime.strptime(p[0].strip(), '%Y-%m-%d %H:%M:%S').replace(tzinfo=_dt.timezone.utc)
+        except ValueError:
+            continue
+        if v > 0:
+            out[int(t.timestamp())] = v
+    return out
+
+
+def despike(hours: dict, window: int = 25, limit: float = 0.10) -> dict:
+    """Drop hours more than `limit` from the centred running median of `window` hours (NMDB keeps a few bad hours)."""
+    if not hours:
+        return {}
+    ts = sorted(hours)
+    v = np.array([hours[t] for t in ts])
+    h = window // 2
+    keep = {}
+    for i, t in enumerate(ts):
+        med = float(np.median(v[max(0, i - h):i + h + 1]))
+        if med > 0 and abs(v[i] / med - 1.0) < limit:
+            keep[t] = float(v[i])
+    return keep

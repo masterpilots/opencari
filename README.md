@@ -112,11 +112,13 @@ is `OPENCARI_FEED_DIR` (default `data/feed/`).
 ## Open solar inputs after the program's data
 
 `tools/openfeed_update.py` rebuilds both solar inputs from open data for the months after the program's data
-(METHODS section 1c): the monthly potential through the program's own count-to-potential curve, from the Mawson
-neutron monitor (Australian Antarctic Division, CC BY 4.0), with NASA ACE/CRIS and NOAA GOES as the fallback, and the
-hourly Forbush factor from Mawson. Results for those months are labeled `open-estimate` with a sigma and a dose
-range. On held-out months: about 0.3 % in the monthly count (about 2 % in the potential) and 0.42 % in the hourly
-factor. It needs numpy, and pyhdf and netCDF4 for the fallback. Credit the sources as `open_status.json` and the
+(METHODS section 1c): the monthly potential through the program's own count-to-potential curve, first from the
+Apatity neutron monitor through NMDB (the monitor the program itself reads; the Polar Geophysical Institute allows
+this use with credit to the Apatity NM station and the Institute), put on the program's scale by a gain worked out at
+run time from the package; then from the Mawson neutron monitor (Australian Antarctic Division, CC BY 4.0); then
+NASA ACE/CRIS and NOAA GOES. The hourly Forbush factor comes from the same monitor. Results for those months are
+labeled `open-estimate` with a sigma and a dose range. Against the program's file: about 0.1-0.25 % in the monthly
+count (Apatity; 0.3 % from Mawson) and 0.12 % in the hourly factor (Mawson 0.42 %). It needs numpy, and pyhdf and netCDF4 for the fallback. Credit the sources as `open_status.json` and the
 feed headers say.
 
 ## Cutoff grids after 2010

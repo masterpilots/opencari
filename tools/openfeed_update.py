@@ -3,23 +3,30 @@
 
 Writes to the feed folder only (OPENCARI_FEED_DIR, default <package>/data/feed):
   potential_feed.txt      YYYY MM U sigma src cover R flag
-                          U, sigma in MV; src M = Mawson, A = ACE + GOES (Mawson under 70 % of the month);
-                          cover = fraction of the month's hours with Mawson; R = Apatity-scale monthly count;
+                          U, sigma in MV; src Y = Apatity (NMDB), M = Mawson (Apatity under 70 % of the month),
+                          A = ACE + GOES (both under 70 %); cover = fraction of the month's hours from the source used;
+                          R = Apatity-scale monthly count (the program's Forbush-file scale);
                           flag F = finished month, P = provisional (the running month, recomputed every run)
   forbush_open_feed.txt   YYYY MM DD HH count month_mean ratio F|P   (the format of forbush_feed.txt)
-                          count = 17-tube Mawson count; F = the month has 600+ hours, P = fewer (running month)
+                          count = Apatity (NMDB) or 17-tube Mawson count, whichever the month's potential used (Mawson
+                          when Apatity covers under 70 % of the month); F = the month has 600+ hours, P = fewer
   open_status.json        what was fetched and what is missing
   openfeed_cache/         raw downloads (Mawson day files, the ACE/CRIS file, GOES day files)
 Only months after the FAA package's data are written; the engine reads the package first.
 
 Sources (all usable commercially, with credit):
+  Apatity neutron monitor, Polar Geophysical Institute, through NMDB (www.nmdb.eu): hourly counts corrected for
+    pressure and efficiency (NEST, revised/original table). The station allows this use with credit to the Apatity NM
+    station and the Polar Geophysical Institute (Y. Balabin, 9 Dec 2026). The program's own Forbush file reads the
+    same monitor on its own scale; the monthly gain to that scale is the median ratio over the package's last
+    months, worked out at run time from the package (no FAA data is stored here).
   Mawson neutron monitor, Australian Antarctic Division (CC BY 4.0), day files from the Bureau of Meteorology
     World Data Centre: https://downloads.sws.bom.gov.au/wdc/wdc_cosray/data/MAW/<year>/
   ACE/CRIS daily heavy-ion fluxes, NASA ACE Science Center (US government work):
     https://izw1.caltech.edu/ACE/ASC/DATA/level2/cris/cris_data_1day.hdf      (needs pyhdf)
   GOES-19 SGPS >500 MeV proton averages, NOAA NCEI (US government work):
     https://data.ngdc.noaa.gov/platforms/solar-space-observing-satellites/goes/goes19/l2/data/sgps-l2-avg5m/  (needs netCDF4)
-ACE and GOES are only used for months Mawson does not cover; without pyhdf or netCDF4 those months are skipped.
+ACE and GOES are only used for months neither monitor covers; without pyhdf or netCDF4 those months are skipped.
 
 Polite: one request at a time, 0.2 s apart, a User-Agent with a contact; files already fetched are not fetched again
 (the last 3 days are refreshed, since BoM appends to the running day's file).
@@ -43,6 +50,9 @@ from opencari import spectrum                    # noqa: E402
 
 UA = 'opencari openfeed/0.1 (+https://github.com/masterpilots/opencari)'
 MAW = 'https://downloads.sws.bom.gov.au/wdc/wdc_cosray/data/MAW/{y}/'
+NEST = ('https://www.nmdb.eu/nest/draw_graph.php?formchk=1&stations[]=APTY&tabchoice=revori&dtype=corr_for_efficiency'
+        '&tresolution=60&yunits=0&date_choice=bydate&start_day=1&start_month={m0}&start_year={y0}&start_hour=0&start_min=0'
+        '&end_day={d1}&end_month={m1}&end_year={y1}&end_hour=23&end_min=59&output=ascii')
 ACE = 'https://izw1.caltech.edu/ACE/ASC/DATA/level2/cris/cris_data_1day.hdf'
 GOES = 'https://data.ngdc.noaa.gov/platforms/solar-space-observing-satellites/goes/goes19/l2/data/sgps-l2-avg5m/{y}/{m:02d}/'
 REFRESH_DAYS = 3
@@ -86,6 +96,63 @@ def fetch_mawson(cache: pathlib.Path, start: dt.date, today: dt.date, status: di
             d += dt.timedelta(days=1)
     status['mawson'] = {'fetched_files': got, 'days_not_on_server': len(missing),
                         'last_missing': missing[-5:]}
+
+
+def fetch_apatity(cache: pathlib.Path, first: tuple, last: tuple, today: dt.date, status: dict) -> dict:
+    """Hourly Apatity counts (NMDB, corrected for pressure and efficiency) for the months first..last: {hour_epoch: count}.
+    One request a month, cached; the running and the previous month are fetched again every run."""
+    cache.mkdir(parents=True, exist_ok=True)
+    out, fetched, empty = {}, 0, []
+    for y, m in months(first, last):
+        f = cache / f'APTY_{y:04d}{m:02d}.txt'
+        recent = (y, m) >= ((today.year, today.month - 1) if today.month > 1 else (today.year - 1, 12))
+        if not f.exists() or recent:
+            d1 = (dt.date(y + (m == 12), 1 if m == 12 else m + 1, 1) - dt.timedelta(days=1)).day
+            txt = get(NEST.format(y0=y, m0=m, y1=y, m1=m, d1=d1), timeout=180).decode('latin-1')
+            rows = [ln for ln in re.sub('<[^>]+>', '', txt).splitlines() if re.match(r'^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d;', ln)]
+            f.write_text('\n'.join(rows) + '\n')
+            fetched += 1
+            time.sleep(0.2)
+        n0 = len(out)
+        out.update(oi.apatity_parse(f.read_text()))
+        if len(out) == n0:
+            empty.append('%04d-%02d' % (y, m))
+    status['apatity'] = {'fetched_months': fetched, 'months_without_hours': empty}
+    return oi.despike(out)
+
+
+def apatity_gain(data_dir, apty: dict, last_pkg: tuple, status: dict):
+    """Monthly gain from NMDB Apatity to the program's Forbush-file scale: the median over the package's last months of
+    (file month mean of hourly counts) / (NMDB month mean). Worked out at run time; None when it cannot be."""
+    C = oi.constants()['apatity']
+    path = pathlib.Path(data_dir) / 'FORBUSH' / 'FORBUSH.DAT'
+    want = []
+    y, m = last_pkg
+    for _ in range(C['gain_months']):
+        want.append((y, m)); y, m = (y - 1, 12) if m == 1 else (y, m - 1)
+    filem = {k: [] for k in want}
+    with open(path, 'r', encoding='latin-1') as fh:
+        for line in fh:
+            p = line.split()
+            if len(p) < 8:
+                continue
+            try:
+                k = (int(p[0]), int(p[1])); c = float(p[6])
+            except ValueError:
+                continue
+            if k in filem and 0 < c < 99999:
+                filem[k].append(c)
+    ratios = []
+    for (yy, mm), v in filem.items():
+        hrs = [c for t, c in apty.items() if (lambda d: (d.year, d.month))(dt.datetime.fromtimestamp(t, dt.timezone.utc)) == (yy, mm)]
+        if len(v) >= C['min_hours'] and len(hrs) >= C['min_hours']:
+            ratios.append(float(np.mean(v)) / float(np.mean(hrs)))
+    status['apatity_gain_months'] = len(ratios)
+    if len(ratios) < C['min_gain_months']:
+        return None
+    g = float(np.median(ratios))
+    status['apatity_gain'] = round(g, 5)
+    return g
 
 
 def mawson_hours(cache: pathlib.Path, y: int, m: int) -> dict:
@@ -162,7 +229,7 @@ def goes_monthly(cache: pathlib.Path, y: int, m: int, status: dict):
 # ------------------------------------------------------------------------------------------------ main
 def main(argv=None):
     import argparse
-    ap = argparse.ArgumentParser(description='update the open potential and Forbush feeds (Mawson, ACE, GOES)')
+    ap = argparse.ArgumentParser(description='update the open potential and Forbush feeds (Apatity via NMDB, Mawson, ACE, GOES)')
     ap.add_argument('--data', default=os.environ.get('OPENCARI_DATA'), help='the FAA package folder (to find where its data end)')
     ap.add_argument('--first', help='YYYY-MM: start here instead of the month after the package (backtests)')
     ap.add_argument('--last', help='YYYY-MM: stop here (backtests; default the running month)')
@@ -191,11 +258,29 @@ def main(argv=None):
     C = oi.constants()
     pot, fb = [], []
     ace = None
+    apty, gain = {}, None
+    try:
+        ga = C['apatity']['gain_months']
+        g0 = (ly, lm)
+        for _ in range(ga - 1):
+            g0 = (g0[0] - 1, 12) if g0[1] == 1 else (g0[0], g0[1] - 1)
+        apty = fetch_apatity(cache / 'apatity', g0, lastm, today, status)
+        gain = apatity_gain(a.data, apty, (ly, lm), status)
+    except Exception as e:
+        status['apatity_error'] = f'{type(e).__name__}: {e}'
+        rc = 1
+    abym = {}
+    for t, c in apty.items():
+        d = dt.datetime.fromtimestamp(t, dt.timezone.utc)
+        abym.setdefault((d.year, d.month), {})[t] = c
     for y, m in months(first, lastm):
         running = (y, m) == (today.year, today.month)
         n_hours_month = ((dt.date(y + (m == 12), 1 if m == 12 else m + 1, 1) - dt.date(y, m, 1)).days * 24
                          if not running else (today - dt.date(y, m, 1)).days * 24 + 24)
-        hrs = mawson_hours(mdir, y, m)
+        ahrs = abym.get((y, m), {})
+        acover = len(ahrs) / n_hours_month if n_hours_month else 0.0
+        use_apty = gain is not None and acover >= C['apatity']['coverage_needed']
+        hrs = ahrs if use_apty else mawson_hours(mdir, y, m)
         cover = len(hrs) / n_hours_month if n_hours_month else 0.0
         if hrs:
             M = float(np.mean(list(hrs.values())))
@@ -204,7 +289,10 @@ def main(argv=None):
                 ts = dt.datetime.fromtimestamp(t, dt.timezone.utc)
                 fb.append(f'{ts.year:04d} {ts.month:02d} {ts.day:02d} {ts.hour:02d} {c:.2f} {M:.2f} {c / M:.5f} {fl}')
         flag = 'P' if running else 'F'
-        if hrs and cover >= C['mawson']['coverage_needed']:
+        if use_apty:
+            R = M * gain
+            src, sig_frac = 'Y', C['apatity']['sigma_R_frac']
+        elif hrs and cover >= C['mawson']['coverage_needed']:
             R = oi.R_from_mawson(M, m)
             src, sig_frac = 'M', C['mawson']['sigma_R_frac']
         else:
@@ -225,8 +313,8 @@ def main(argv=None):
             '# credits: ' + '; '.join(C['credits'])]
     (feed / 'potential_feed.txt').write_text('\n'.join(head + pot) + '\n')
     (feed / 'forbush_open_feed.txt').write_text('\n'.join(
-        ['# open Forbush feed from the Mawson neutron monitor (Australian Antarctic Division, CC BY 4.0). '
-         'YYYY MM DD HH count month_mean ratio F|P'] + fb) + '\n')
+        ['# open Forbush feed: Apatity neutron monitor (Polar Geophysical Institute, via NMDB), or Mawson (Australian '
+         'Antarctic Division, CC BY 4.0) where Apatity is short. YYYY MM DD HH count month_mean ratio F|P'] + fb) + '\n')
     status['potential_months'] = len(pot)
     status['forbush_hours'] = len(fb)
     (feed / 'open_status.json').write_text(json.dumps(status, indent=1, sort_keys=True))

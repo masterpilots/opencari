@@ -8,8 +8,9 @@
   mean count (Deep River to September 1995, then Apatity on Deep River's scale; since 2013 an exact function of
   the Forbush file's own monthly count). METHODS section 1c.
 - Open solar inputs for months after the program's data: `tools/openfeed_update.py` rebuilds the monthly
-  potential and the hourly Forbush factor from the Mawson neutron monitor (Australian Antarctic Division,
-  CC BY 4.0), with ACE/CRIS and GOES as the monthly fallback. Results for those months carry
+  potential and the hourly Forbush factor from the Apatity neutron monitor through NMDB (with credit to the
+  Apatity NM station and the Polar Geophysical Institute, which allow this use), then the Mawson neutron monitor
+  (Australian Antarctic Division, CC BY 4.0), with ACE/CRIS and GOES as the monthly fallback. Results for those months carry
   `potential_source = 'open-estimate'`, a sigma and a dose range; hours carry `forbush_source = 'feed-open'`.
   The program's own files and the FAA's published table always come first.
 - Geomagnetic cutoff grids after 2010: the program holds its 2010 grid for every later date; the engine now uses

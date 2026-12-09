@@ -30,7 +30,7 @@ SRC_FEED = 'feed'
 SRC_FEED_NOWCAST = 'feed-nowcast'
 SRC_FEED_PROVISIONAL = 'feed-provisional'
 SRC_NONE = 'none'
-SRC_FEED_OPEN = 'feed-open'                    # Mawson, after the FAA file and the (opt-in) Oulu feed (METHODS section 1c)
+SRC_FEED_OPEN = 'feed-open'                    # Apatity (NMDB) or Mawson, after the FAA file and the (opt-in) Oulu feed (METHODS section 1c)
 SRC_FEED_OPEN_PROVISIONAL = 'feed-open-provisional'
 
 
@@ -144,7 +144,7 @@ class Forbush:
                 if k <= self.last_file_hour or cnt <= 0 or r <= 0:
                     continue
                 self.feed[k] = (r, p[7][:1].upper())
-        self.open_feed: dict[int, tuple[float, str]] = {}      # Mawson-based hours (forbush_open_feed.txt)
+        self.open_feed: dict[int, tuple[float, str]] = {}      # Apatity- or Mawson-based hours (forbush_open_feed.txt)
         fo = (pathlib.Path(feed) if feed else feed_dir(data_dir)) / 'forbush_open_feed.txt'
         if fo.exists():
             for line in fo.read_text().splitlines():
