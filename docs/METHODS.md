@@ -117,7 +117,7 @@ After the package's last month the engine reads two feed files rebuilt from open
   corrected for pressure and efficiency; the Polar Geophysical Institute allows this use with credit to the Apatity
   NM station and the Institute, 9 Dec 2026). NMDB's Apatity is not the program's feed of the same monitor: the
   monthly ratio between them drifts by about 4 % over 2011–2026 and scatters 0.6 % month to month, so R = NMDB month
-  mean × the median ratio over the package's last 6 months, worked out at run time from the package. Held out
+  mean × the median ratio over the Forbush file's last 6 months with hourly data, worked out at run time from the package. Held out
   against the program's file, R is within 0.12–0.25 % (median) and 0.8–1.5 % (95th percentile) at 1 to 12 months
   ahead; on the first months after the package (Aug–Oct 2026) U is 14–21 MV above the FAA table; sigma 0.7 % of R,
   src Y. When Apatity covers less than 70 % of a month, R on Apatity's scale from the Mawson neutron monitor

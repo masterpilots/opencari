@@ -28,7 +28,7 @@ the Mawson cleaning is implemented in the engine (`openinputs.py`); first passes
   - NMDB's Apatity (hourly, corrected for pressure and efficiency) is not the program's feed of the same monitor:
     the FAA/NMDB monthly ratio moves from 41.5 (2011) to 43.2 (2026), 0.62 % month to month. Hourly factor (hour /
     month mean): 0.12 % median, 0.54 % p95 over 134,848 hours (0.007 % in 2011–2013, 0.13–0.21 % a year in 2014–2025, 0.39 % in 2026; paper script s26).
-  - Monthly: R = NMDB month mean × median FAA/NMDB ratio of the package's last 6 months (run time, from the package).
+  - Monthly: R = NMDB month mean × median FAA/NMDB ratio of the Forbush file's last 6 months with hourly data (run time, from the package).
     With the gain frozen at a cut and applied 1–12 months ahead (2014–2026): 0.12–0.25 % median, 0.8–1.5 % p95,
     3.8 % max. Aug–Oct 2026 (the FAA's first months after the package):
     663/659/636 MV against 642/639/622 (+14 to +21 MV; sigma 28–29 MV). The ACE/GOES fallback that was in use for

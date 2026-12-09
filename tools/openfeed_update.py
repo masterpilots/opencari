@@ -121,16 +121,13 @@ def fetch_apatity(cache: pathlib.Path, first: tuple, last: tuple, today: dt.date
     return oi.despike(out)
 
 
-def apatity_gain(data_dir, apty: dict, last_pkg: tuple, status: dict):
-    """Monthly gain from NMDB Apatity to the program's Forbush-file scale: the median over the package's last months of
-    (file month mean of hourly counts) / (NMDB month mean). Worked out at run time; None when it cannot be."""
+def apatity_gain(data_dir, apty: dict, status: dict):
+    """Monthly gain from NMDB Apatity to the program's Forbush-file scale: the median over the file's last months with
+    data (gain_months of them) of (file month mean of hourly counts) / (NMDB month mean). Worked out at run time from
+    the package; None when it cannot be."""
     C = oi.constants()['apatity']
     path = pathlib.Path(data_dir) / 'FORBUSH' / 'FORBUSH.DAT'
-    want = []
-    y, m = last_pkg
-    for _ in range(C['gain_months']):
-        want.append((y, m)); y, m = (y - 1, 12) if m == 1 else (y, m - 1)
-    filem = {k: [] for k in want}
+    filem = {}
     with open(path, 'r', encoding='latin-1') as fh:
         for line in fh:
             p = line.split()
@@ -140,19 +137,37 @@ def apatity_gain(data_dir, apty: dict, last_pkg: tuple, status: dict):
                 k = (int(p[0]), int(p[1])); c = float(p[6])
             except ValueError:
                 continue
-            if k in filem and 0 < c < 99999:
-                filem[k].append(c)
-    ratios = []
-    for (yy, mm), v in filem.items():
-        hrs = [c for t, c in apty.items() if (lambda d: (d.year, d.month))(dt.datetime.fromtimestamp(t, dt.timezone.utc)) == (yy, mm)]
-        if len(v) >= C['min_hours'] and len(hrs) >= C['min_hours']:
-            ratios.append(float(np.mean(v)) / float(np.mean(hrs)))
+            if k[0] >= 2011 and 0 < c < 99999:
+                filem.setdefault(k, []).append(c)
+    nm = {}
+    for t, c in apty.items():
+        d = dt.datetime.fromtimestamp(t, dt.timezone.utc)
+        nm.setdefault((d.year, d.month), []).append(c)
+    full = sorted(k for k, v in filem.items() if len(v) >= C['min_hours'])[-C['gain_months']:]
+    ratios = [float(np.mean(filem[k])) / float(np.mean(nm[k])) for k in full if len(nm.get(k, [])) >= C['min_hours']]
     status['apatity_gain_months'] = len(ratios)
+    status['apatity_gain_window'] = ['%04d-%02d' % full[0], '%04d-%02d' % full[-1]] if full else []
     if len(ratios) < C['min_gain_months']:
         return None
     g = float(np.median(ratios))
     status['apatity_gain'] = round(g, 5)
     return g
+
+
+def file_last_month(data_dir):
+    """Last month of the program's Forbush file with any hourly count."""
+    last = (2011, 1)
+    with open(pathlib.Path(data_dir) / 'FORBUSH' / 'FORBUSH.DAT', 'r', encoding='latin-1') as fh:
+        for line in fh:
+            p = line.split()
+            if len(p) >= 8:
+                try:
+                    k = (int(p[0]), int(p[1]))
+                    if 0 < float(p[6]) < 99999 and k > last:
+                        last = k
+                except ValueError:
+                    pass
+    return last
 
 
 def mawson_hours(cache: pathlib.Path, y: int, m: int) -> dict:
@@ -240,7 +255,7 @@ def main(argv=None):
     cache = feed / 'openfeed_cache'
     cache.mkdir(exist_ok=True)
     today = dt.datetime.now(dt.timezone.utc).date()
-    hp = spectrum.HeliocentricPotentials(a.data)
+    hp = spectrum.HeliocentricPotentials(a.data, open_feed=False)   # the table alone: the feed's own months are rewritten
     ly, lm = hp.latest()
     first = (ly + (lm == 12), 1 if lm == 12 else lm + 1)
     if a.first:
@@ -260,12 +275,11 @@ def main(argv=None):
     ace = None
     apty, gain = {}, None
     try:
-        ga = C['apatity']['gain_months']
-        g0 = (ly, lm)
-        for _ in range(ga - 1):
+        g0 = file_last_month(a.data)
+        for _ in range(C['apatity']['gain_months'] - 1):
             g0 = (g0[0] - 1, 12) if g0[1] == 1 else (g0[0], g0[1] - 1)
-        apty = fetch_apatity(cache / 'apatity', g0, lastm, today, status)
-        gain = apatity_gain(a.data, apty, (ly, lm), status)
+        apty = fetch_apatity(cache / 'apatity', min(g0, first), lastm, today, status)
+        gain = apatity_gain(a.data, apty, status)
     except Exception as e:
         status['apatity_error'] = f'{type(e).__name__}: {e}'
         rc = 1
