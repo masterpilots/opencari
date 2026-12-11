@@ -62,8 +62,10 @@ Hour codes follow CARI: 0 = daily (or monthly, with day 0) average, 1..24 = UT h
 forbush=)` force the storm index, the 20-km vertical cutoff and the Forbush factor, like `FROMUSER.DAT`.
 `Engine(..., ext_final=False)` leaves out the EXT_FINAL term (binary `EXT_FINAL = NO`).
 
-Speed: 0.3 s to load, 0.06 ms per point, a 900-minute flight in 60 ms (the FAA executable: about 4 s per run plus
-25 ms per point).
+Speed, timed together with the FAA executable on the same 3,000 points, one process each, in three sessions
+on two shared CPUs: 0.16 s to load (warm cache), 0.105 to 0.111 ms per point, a 905-minute flight in 97 ms; the
+executable takes 2.5 s per run plus 26 to 27 ms per point, so a point is 233 to 253 times faster (the paper's
+Table S26). Timings vary between machines and sessions.
 
 ## Agreement with CARI-7A 4.2.0
 

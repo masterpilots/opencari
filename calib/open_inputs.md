@@ -24,7 +24,7 @@ the Mawson cleaning is implemented in the engine (`openinputs.py`); first passes
 
 ## The open replacement
 - **First choice since 9 Dec 2026: Apatity itself, through NMDB (src Y).** The Polar Geophysical Institute allows
-  this use with credit to the Apatity NM station and the Institute (Y. Balabin, email of 9 Dec 2026).
+  this use with credit to the Apatity NM station and the Institute (written permission, 9 Dec 2026).
   - NMDB's Apatity (hourly, corrected for pressure and efficiency) is not the program's feed of the same monitor:
     the FAA/NMDB monthly ratio moves from 41.5 (2011) to 43.2 (2026), 0.62 % month to month. Hourly factor (hour /
     month mean): 0.12 % median, 0.54 % p95 over 134,848 hours (0.007 % in 2011–2013, 0.13–0.21 % a year in 2014–2025, 0.39 % in 2026; paper script s26).

@@ -5,7 +5,7 @@ Apatity neutron monitor on the scale of FORBUSH/FORBUSH.DAT (column 6, R). Its h
 count over that mean. Past the package's last month this module rebuilds both from open data:
 
   R from Apatity itself, through NMDB, put on the file's scale with a gain worked out at run time from the package's
-    last months (the station allows this use with credit; Y. Balabin, Polar Geophysical Institute, 9 Dec 2026).
+    last months (the station allows this use with credit; written permission from the Polar Geophysical Institute, 9 Dec 2026).
   R from the Mawson neutron monitor (Australian Antarctic Division, CC BY 4.0), cleaned tube by tube and put on the
     Apatity scale with a fitted gain and seasonal term, when Apatity covers less than 70 % of a month; U = curve(R).
   R from ACE/CRIS heavy ions and GOES >500 MeV protons (NASA, NOAA) when neither monitor covers 70 % of a month.

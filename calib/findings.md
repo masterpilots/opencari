@@ -137,7 +137,7 @@ node of the tables is unused. Where the 190.44 g/cm² attenuation length comes f
 documentation (it is not the ratio of the two nodes of any column). Implemented in
 `Response.at_depth`; the 2,000–8,000 ft random points went from ±10 % to 0.3 %.
 
-## F-SIGMA: the printed sigma — identified (median 1.001, 90 % of points within −2.4/+13 %), 4 Dec 2026
+## F-SIGMA: the printed sigma — identified (program/engine median 1.002, 90 % within −0.1/+14.4 % on reference totals ≥ 10,000 ft; 0.9998 and −0.2/+0.1 % on 2,592 grid points), 4 Dec 2026, numbers 9 Dec 2026
 AM-21/5 (Uncertainty): the program combines standard uncertainties in quadrature assuming
 independence; for GCR models other than the standard ISO model (model 4 is one of those) "a value
 of 50 % has been assigned to each datum from the model". The printed SIGMA equals
