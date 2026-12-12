@@ -4,6 +4,9 @@ OpenCARI is an open Python reimplementation of the FAA's CARI-7A aircrew cosmic-
 
 Version 0.2.5. The package was written for, and is used in, the LogAloft aircrew logbook.
 
+Use it online at https://opencari.org: a calculator for every option, and an API with free keys for research and
+teaching (documentation at https://opencari.org/docs, or `docs/API.md` here).
+
 CARI-7A is the FAA's name for its own program, which this software reproduces from public documents and the
 program's printed outputs. Agreement is with the program, not with measurements.
 
@@ -154,7 +157,7 @@ Linux executable runs (x86-64).
 
 ## Citing
 
-See `CITATION.cff`. The accompanying paper, "OpenCARI: an open reimplementation of the FAA CARI-7A aircrew dose program", has been prepared for peer review (preprint: https://opencari-article.masterpilots.com). A comparison dataset
+See `CITATION.cff`. The accompanying paper, "OpenCARI: an open reimplementation of the FAA CARI-7A aircrew dose program", has been prepared for peer review (preprint: https://opencari.org/papers/cari7a/). A comparison dataset
 is deposited separately.
 
 ## License

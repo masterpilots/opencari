@@ -8,7 +8,10 @@ Every request needs `Authorization: Bearer <key>` (the key file's content) unles
 is configured. JSON in, JSON out. Times are UT; `hour` is the CARI hour code (0 = daily
 average, 1..24 = UT hour + 1) or, with `ut_hour` given (0..23), that hour.
 
-  GET  /health                       -> mode, versions, pending comparisons, store stats
+  GET  /health                       -> mode, versions, pending comparisons (pending = all waiting, pending_redo =
+                                        the low-priority redo part), oldest_age_s / oldest_live_age_s, store stats
+  Any POST may carry "redo": true (the site's recompute of stored legs): compared 1 in 10, by a hash of the request,
+  except in the first hour of a new engine version (all), and queued behind live requests.
   POST /point      {lat, lon, alt_ft|alt_km|depth, year, month, day?, hour?|ut_hour?, quantity?,
                     particle?, kp?, rv?, forbush?}            -> {value, unit, ...}
   POST /points     {points: [ ... as above ... ]}             -> {results: [...]}
@@ -26,7 +29,9 @@ import dataclasses
 import json
 import os
 import pathlib
+import signal
 import sys
+import time
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
@@ -36,6 +41,10 @@ from . import backends as B
 from . import flight as fl
 from . import spectrum
 from .engine import Overrides
+
+# the HTTP wrapper's own version; the engine version (/health "version") is separate, and a change to it makes the
+# site redo every stored leg, so wrapper changes never touch it
+SERVICE_VERSION = 'svc-2026.12.11'
 
 
 def _hour_code(d: dict) -> int:
@@ -116,7 +125,12 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == '/health':
                 out = {'ok': True, 'service': 'opencari', 'version': __version__, 'mode': be.name}
                 if isinstance(be, B.DualBackend):
-                    out.update(pending=be.pending(), tolerance=be.tolerance, sample=be.sample, faa_errors=be.errors,
+                    out.update(service_version=SERVICE_VERSION, pending=be.pending(), pending_redo=be.pending_redo(),
+                           oldest_age_s=be.oldest_age_s(), oldest_live_age_s=be.oldest_age_s(live_only=True),
+                           redo={'sample': be.redo_sample, 'all_until': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(be.version_since + be.redo_full_seconds)),
+                                 'all_now': be.redo_full(), 'seen': be.redo_seen, 'queued': be.redo_queued},
+                           started_at=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(be.started_at)),
+                           dropped_last_restart=be.dropped_last_restart, tolerance=be.tolerance, sample=be.sample, faa_errors=be.errors,
                                last_faa_error=be.last_error, faa_version=be.faa.version, no_reference=be.no_reference,
                                reference_from=f'{B.FAA_FIRST_MONTH[0]}/{B.FAA_FIRST_MONTH[1]:02d}', stats=be.store.stats()[:7],
                                store_failures=be.store.failures, last_store_failure=be.store.last_failure, store=be.store.counts())
@@ -152,14 +166,15 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(400, {'error': 'bad json'})
         be = self.backend
         try:
+            redo = {'redo': True} if body.get('redo') is True and isinstance(be, B.DualBackend) else {}
             if self.path == '/point':
-                a = be.point(_point_request(body))
+                a = be.point(_point_request(body), **redo)
                 return self._send(200, _answer_json(a, bool(body.get('detail', True))))
             if self.path == '/points':
                 reqs = [_point_request(d) for d in body.get('points', [])]
                 if len(reqs) > 20000:
                     return self._send(400, {'error': 'too many points'})
-                ans = be.points(reqs)
+                ans = be.points(reqs, **redo)
                 return self._send(200, {'results': [_answer_json(a, bool(body.get('detail', False))) for a in ans]})
             if self.path == '/flight':
                 wps = [fl.Waypoint(float(w['lat']), float(w['lon']), float(w['alt_ft']), float(w['t_min']))
@@ -171,7 +186,7 @@ class Handler(BaseHTTPRequestHandler):
                                   origin=body.get('origin', ''), destination=body.get('destination', ''))
                 o = Overrides(kp=body.get('kp'), rv=body.get('rv'), forbush=body.get('forbush'),
                               faa_maps=bool(body.get('faa_maps', False)))
-                a = be.flight(prof, quantity=body.get('quantity', 'E103'), particle=int(body.get('particle', 0)), overrides=o)
+                a = be.flight(prof, quantity=body.get('quantity', 'E103'), particle=int(body.get('particle', 0)), overrides=o, **redo)
                 out = {'dose': a.dose, 'unit': a.unit, 'quantity': a.quantity, 'source': a.source, 'minutes': prof.minutes}
                 if a.result is not None and getattr(a.result, 'potential_source', None):
                     out['potential_source'] = a.result.potential_source
@@ -209,6 +224,11 @@ def main(argv=None):
     if a.key_file:
         key = pathlib.Path(a.key_file).expanduser().read_text().strip()
     Handler.backend = B.make_backend(a.mode)
+    if isinstance(Handler.backend, B.DualBackend):
+        def _stop(*_):          # systemd stop/restart: record how many comparisons this stop throws away
+            Handler.backend._save_state()
+            sys.exit(0)
+        signal.signal(signal.SIGTERM, _stop)
     Handler.key = key
     srv = ThreadingHTTPServer((a.host, a.port), Handler)
     print(f'opencari service {__version__} mode={Handler.backend.name} on {a.host}:{a.port}', file=sys.stderr, flush=True)

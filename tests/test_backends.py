@@ -39,7 +39,11 @@ def test_dual_backend(tmp_path):
     st = be.store.stats()[0]
     assert st['compared'] == 2 and st['above'] >= 1          # 0.05 % tolerance: at least one point differs by more
     rows = be.store.list()
-    assert rows[0]['ours'] in (ans[0].value, ans[1].value)
+    # what is compared is ours on the program's own cutoff grids (the answer itself may use the current field)
+    import dataclasses
+    on_faa_maps = [x.value for x in be.ours.points([dataclasses.replace(r, faa_maps=True) for r in (
+        B.PointRequest(45, -70, 2010, 6, alt_ft=37000), B.PointRequest(0, 0, 1998, 1, alt_ft=1000))])]
+    assert rows[0]['ours'] in on_faa_maps
     prof = fl.Profile('t', 2019, 1, 15, 22, [fl.Waypoint(42.36, -71.0, 0, 0), fl.Waypoint(45, -60, 37000, 30),
                                              fl.Waypoint(51.47, -0.46, 0, 200)], 'KBOS', 'EGLL')
     be.flight(prof)

@@ -61,8 +61,8 @@ CREDITS = [
     'OpenCARI (Apache 2.0), an open reimplementation of the FAA CARI-7A program: https://github.com/masterpilots/opencari, '
     'https://doi.org/10.5281/zenodo.24905855. Not an FAA product; not endorsed by the FAA.',
     'Kp index: GFZ Helmholtz Centre for Geosciences, Potsdam (CC BY 4.0).',
-    'Apatity NM station, Polar Geophysical Institute (via NMDB). We acknowledge the NMDB database www.nmdb.eu, '
-    "founded under the European Union's FP7 programme (contract no. 213007).",
+    'Apatity NM station, Polar Geophysical Institute (via NMDB). We acknowledge the NMDB database (www.nmdb.eu), '
+    "founded under the European Union's FP7 programme (contract no. 213007) for providing data.",
     'Mawson neutron monitor: Australian Antarctic Division (CC BY 4.0).',
     'ACE/CRIS: NASA ACE Science Center. GOES SGPS: NOAA NCEI.',
     'Geomagnetic field after 2010: IGRF-14, International Association of Geomagnetism and Aeronomy (CC BY 4.0).',

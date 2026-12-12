@@ -18,8 +18,11 @@ tables `discrepancies` (one row per out-of-tolerance comparison) and `stats` (co
 """
 from __future__ import annotations
 
+import collections
 import dataclasses
 import datetime as dt
+import hashlib
+import itertools
 import json
 import os
 import pathlib
@@ -357,7 +360,8 @@ class DualBackend:
     name = 'dual'
 
     def __init__(self, ours: OursBackend, faa: FaaBackend, store: DiscrepancyStore, tolerance: float = DEFAULT_TOLERANCE,
-                 asynchronous: bool = True, sample: int = 1, batch_seconds: float = 2.0, flight_stride: int = 5):
+                 asynchronous: bool = True, sample: int = 1, batch_seconds: float = 2.0, flight_stride: int = 5,
+                 redo_sample: int = 10, redo_full_seconds: float = 3600.0, state_path=None):
         self.ours, self.faa, self.store = ours, faa, store
         self.tolerance = tolerance
         self.sample = max(1, int(sample))
@@ -365,15 +369,93 @@ class DualBackend:
         self.asynchronous = asynchronous
         self.version = ours.version
         self._n = 0
-        self._q: queue.Queue = queue.Queue()
+        # two queues in one: live requests (priority 0) are always served before redo requests (priority 1);
+        # within each, first in first out (11 Dec 2026)
+        self._q: queue.PriorityQueue = queue.PriorityQueue()
+        self._seq = itertools.count()
+        self._lock = threading.Lock()
+        self._waiting: collections.OrderedDict = collections.OrderedDict()   # seq -> (enqueued at, priority), oldest first
         self.batch_seconds = batch_seconds
         self.errors = 0
         self.last_error = ''
         self.no_reference = 0          # requests skipped because the program has no data for the date (before 1958)
-        self._busy = 0
+        # redo requests (the site's recompute of stored legs, marked "redo": true): 1 in redo_sample compared, chosen by
+        # a hash of the request so a retry makes the same choice; all of them in the first redo_full_seconds after the
+        # engine version changes
+        self.redo_sample = max(1, int(redo_sample))
+        self.redo_full_seconds = float(redo_full_seconds)
+        self.redo_seen = 0
+        self.redo_queued = 0
+        self.state_path = pathlib.Path(state_path or os.environ.get('OPENCARI_QUEUE_STATE', 'opencari-queue-state.json'))
+        self.started_at = time.time()
+        st = self._read_state()
+        if st.get('version') == self.version and st.get('version_since'):
+            self.version_since = float(st['version_since'])
+        else:
+            self.version_since = self.started_at        # a new engine version (or no state yet): compare every redo for an hour
+        self.dropped_last_restart = int(st.get('waiting', 0) or 0)   # queued items the last stop threw away (as of its last save)
+        self.last_stop_saved_at = st.get('saved_at')
+        self._save_state()
         if asynchronous:
             self._thread = threading.Thread(target=self._worker, name='opencari-dual', daemon=True)
             self._thread.start()
+            threading.Thread(target=self._saver, name='opencari-queue-state', daemon=True).start()
+
+    # queue bookkeeping
+    def _read_state(self) -> dict:
+        try:
+            return json.loads(self.state_path.read_text())
+        except Exception:
+            return {}
+
+    def _save_state(self):
+        try:
+            tmp = self.state_path.with_suffix('.tmp')
+            tmp.write_text(json.dumps({'version': self.version, 'version_since': self.version_since, 'waiting': self.pending(),
+                                       'waiting_redo': self.pending_redo(), 'saved_at': time.time()}))
+            tmp.replace(self.state_path)
+        except Exception:
+            pass
+
+    def _saver(self):
+        while True:
+            time.sleep(10)
+            self._save_state()
+
+    def _enqueue(self, kind, item, redo=False):
+        prio = 1 if redo else 0
+        with self._lock:
+            seq = next(self._seq)
+            self._waiting[seq] = (time.time(), prio)
+        self._q.put((prio, seq, kind, item))
+
+    def _done(self, seq):
+        with self._lock:
+            self._waiting.pop(seq, None)
+
+    def redo_full(self) -> bool:
+        return time.time() - self.version_since < self.redo_full_seconds
+
+    def _redo_take(self, key: str) -> bool:
+        """For a redo request: compare it? All of them in the first hour of a new engine version, else 1 in redo_sample
+        chosen by the request's SHA-256 (a retry of the same request makes the same choice)."""
+        self.redo_seen += 1
+        take = self.redo_full() or int(hashlib.sha256(key.encode()).hexdigest()[:8], 16) % self.redo_sample == 0
+        if take:
+            self.redo_queued += 1
+        return take
+
+    def pending_redo(self) -> int:
+        with self._lock:
+            return sum(1 for _, p in self._waiting.values() if p == 1)
+
+    def oldest_age_s(self, live_only: bool = False):
+        now = time.time()
+        with self._lock:
+            for t0, p in self._waiting.values():
+                if not live_only or p == 0:
+                    return round(now - t0, 1)
+        return 0
 
     def _past_table(self, year: int, month: int) -> bool:
         """A month after the program's own potential table: ours is an open estimate there and the program only
@@ -384,7 +466,7 @@ class DualBackend:
         return (year, max(month, 1)) > hp.latest_table()
 
     # points
-    def points(self, reqs: list[PointRequest]) -> list[PointAnswer]:
+    def points(self, reqs: list[PointRequest], redo: bool = False) -> list[PointAnswer]:
         ans = self.ours.points(reqs)
         chosen = []
         skipped = 0
@@ -398,7 +480,8 @@ class DualBackend:
                         # the program holds its 2010 grid: compare it with ours on the same grids (METHODS section 2a)
                         v = self.ours.points([dataclasses.replace(r, faa_maps=True)])[0].value
                         self.store.record_map_effect('point', a.value, v, src, r.conditions(), self.ours.version)
-                    chosen.append((r, v))
+                    if not redo or self._redo_take('point:' + json.dumps(r.conditions(), sort_keys=True, default=str)):
+                        chosen.append((r, v))
                 else:
                     skipped += 1
         if skipped:
@@ -407,15 +490,16 @@ class DualBackend:
         if chosen:
             if self.asynchronous:
                 for item in chosen:
-                    self._q.put(('point', item))
+                    self._enqueue('point', item, redo)
             else:
                 self._compare_points(chosen)
         return ans
 
-    def point(self, r: PointRequest) -> PointAnswer:
-        return self.points([r])[0]
+    def point(self, r: PointRequest, redo: bool = False) -> PointAnswer:
+        return self.points([r], redo)[0]
 
-    def flight(self, prof: fl.Profile, quantity='E103', particle=0, overrides: Overrides | None = None) -> FlightAnswer:
+    def flight(self, prof: fl.Profile, quantity='E103', particle=0, overrides: Overrides | None = None,
+               redo: bool = False) -> FlightAnswer:
         a = self.ours.flight(prof, quantity, particle, overrides)
         # same-stride totals on both sides so the comparison is of the physics, not the sampling
         reqs = flight_point_requests(prof, quantity, particle, overrides, self.flight_stride)
@@ -439,8 +523,12 @@ class DualBackend:
                 'quantity': quantity, 'particle': particle, 'stride_min': self.flight_stride,
                 'waypoints': [dataclasses.asdict(w) for w in prof.waypoints], 'ours_full': a.dose}
         item = (reqs, ours_stride, cond)
+        if redo and not self._redo_take('flight:' + json.dumps({'p': dataclasses.asdict(prof), 'q': quantity, 'pa': particle,
+                                                                 'o': dataclasses.asdict(overrides) if overrides else None},
+                                                                sort_keys=True, default=str)):
+            return a
         if self.asynchronous:
-            self._q.put(('flight', item))
+            self._enqueue('flight', item, redo)
         else:
             self._compare_flight(item)
         return a
@@ -474,30 +562,47 @@ class DualBackend:
         self.store.record('flight', ours_stride, faa_total, self.tolerance, cond, self.ours.version, self.faa.version)
 
     def _worker(self):
+        """One flight at a time, so a live request never waits behind a long run of redo flights; points that arrive
+        together are compared in one run of the program (batch_seconds apart at most). An item leaves "pending" as
+        soon as it is done."""
+        held = None
         while True:
-            kind, item = self._q.get()
-            batch = [(kind, item)]
-            t0 = time.time()
-            while time.time() - t0 < self.batch_seconds:
-                try:
-                    batch.append(self._q.get(timeout=self.batch_seconds))
-                except queue.Empty:
-                    break
-            self._busy = len(batch)
+            entry = held or self._q.get()
+            held = None
+            prio, seq, kind, item = entry
             try:
-                pts = [it for k, it in batch if k == 'point']
-                if pts:
-                    self._compare_points(pts)
-                for k, it in batch:
-                    if k == 'flight':
-                        self._compare_flight(it)
+                if kind == 'point':
+                    batch = [(seq, item)]
+                    t0 = time.time()
+                    while time.time() - t0 < self.batch_seconds:
+                        try:
+                            nxt = self._q.get(timeout=self.batch_seconds)
+                        except queue.Empty:
+                            break
+                        if nxt[2] == 'point' and nxt[0] == prio:
+                            batch.append((nxt[1], nxt[3]))
+                        else:
+                            held = nxt
+                            break
+                    try:
+                        self._compare_points([it for _, it in batch])
+                    finally:
+                        for s, _ in batch:
+                            self._done(s)
+                else:
+                    try:
+                        self._compare_flight(item)
+                    finally:
+                        self._done(seq)
                 self.store.maintain()                   # no-op until a day has passed since the last one
-            finally:
-                self._busy = 0
+            except Exception as e:                      # the worker must never die
+                self.errors += 1
+                self.last_error = repr(e)
 
     def pending(self) -> int:
-        """Comparisons queued or in progress."""
-        return self._q.qsize() + self._busy
+        """Comparisons waiting or in progress, live and redo; each leaves the count as soon as it is done."""
+        with self._lock:
+            return len(self._waiting)
 
     def flush(self, timeout: float = 600.0):
         """Wait until the background comparisons are done (tests, shutdown)."""
@@ -522,6 +627,9 @@ def make_backend(mode: str | None = None, data_dir=None, faa_run_dir=None, store
     if mode == 'faa':
         return FaaBackend(faa_run_dir)
     if mode == 'dual':
-        return DualBackend(OursBackend(data_dir), FaaBackend(faa_run_dir), DiscrepancyStore(store_path),
-                           tolerance=tolerance, asynchronous=asynchronous, sample=sample)
+        store = DiscrepancyStore(store_path)
+        state = os.environ.get('OPENCARI_QUEUE_STATE') or store.path.with_name(store.path.stem + '-queue.json')
+        return DualBackend(OursBackend(data_dir), FaaBackend(faa_run_dir), store,
+                           tolerance=tolerance, asynchronous=asynchronous, sample=sample,
+                           redo_sample=int(os.environ.get('OPENCARI_REDO_SAMPLE', '10')), state_path=state)
     raise ValueError(f'unknown mode {mode!r}')

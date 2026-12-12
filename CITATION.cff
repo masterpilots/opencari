@@ -6,6 +6,7 @@ version: "0.2.5"
 date-released: "2026-12-09"
 license: Apache-2.0
 repository-code: "https://github.com/masterpilots/opencari"
+url: "https://opencari.org"
 doi: "10.5281/zenodo.24905854"
 authors:
   - family-names: Bousono
@@ -20,5 +21,5 @@ preferred-citation:
       given-names: Carlos
       orcid: "https://orcid.org/0009-0000-3999-0345"
   status: preprint
-  url: "https://opencari-article.masterpilots.com"
+  url: "https://opencari.org/papers/cari7a/"
   year: 2026
