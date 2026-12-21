@@ -58,6 +58,14 @@ class PointRequest:
     rv: Optional[float] = None
     forbush: Optional[float] = None
     faa_maps: bool = False             # the program's cutoff grids only (held at 2010); see METHODS section 2a
+    mode: str = 'current'              # 'current' or 'faa' (full compatibility with the program: Engine(compat='faa'))
+    storm_form: str = 'program'        # see engine.Overrides
+    map_1980: str = 'program'
+    kp_record: str = 'program'
+
+    def overrides(self) -> Overrides:
+        return Overrides(kp=self.kp, rv=self.rv, forbush=self.forbush, faa_maps=self.faa_maps,
+                         storm_form=self.storm_form, map_1980=self.map_1980, kp_record=self.kp_record)
 
     def conditions(self) -> dict:
         return {k: v for k, v in dataclasses.asdict(self).items() if v is not None}
@@ -104,27 +112,41 @@ class OursBackend:
 
     def __init__(self, data_dir, **engine_kw):
         self.engine = Engine(data_dir, **engine_kw)
+        self._data_dir, self._engine_kw, self._faa = data_dir, engine_kw, None
         self.version = __version__
+
+    def engine_for(self, mode: str = 'current') -> Engine:
+        """The engine for a mode: 'faa' = full compatibility with the program (built on first use)."""
+        if mode == 'faa':
+            if self._faa is None:
+                kw = {k: v for k, v in self._engine_kw.items() if k not in ('open_cutoffs', 'compat')}
+                self._faa = Engine(self._data_dir, compat='faa', **kw)
+            return self._faa
+        if mode not in (None, 'current'):
+            raise ValueError("mode must be 'current' or 'faa'")
+        return self.engine
 
     def points(self, reqs: list[PointRequest]) -> list[PointAnswer]:
         out = []
         for r in reqs:
             kw = dict(year=r.year, month=r.month, day=r.day, hour=r.hour, quantity=r.quantity, particle=r.particle,
-                      overrides=Overrides(kp=r.kp, rv=r.rv, forbush=r.forbush, faa_maps=r.faa_maps))
+                      overrides=r.overrides())
+            eng = self.engine_for(r.mode)
             if r.alt_ft is not None:
-                res = self.engine.dose_rate(r.lat, r.lon, alt_ft=r.alt_ft, **kw)
+                res = eng.dose_rate(r.lat, r.lon, alt_ft=r.alt_ft, **kw)
             elif r.alt_km is not None:
-                res = self.engine.dose_rate(r.lat, r.lon, alt_km=r.alt_km, **kw)
+                res = eng.dose_rate(r.lat, r.lon, alt_km=r.alt_km, **kw)
             else:
-                res = self.engine.dose_rate(r.lat, r.lon, depth=r.depth, **kw)
+                res = eng.dose_rate(r.lat, r.lon, depth=r.depth, **kw)
             out.append(PointAnswer(float(res.value), res.unit, res.quantity, "ours", detail=res))
         return out
 
     def point(self, r: PointRequest) -> PointAnswer:
         return self.points([r])[0]
 
-    def flight(self, prof: fl.Profile, quantity='E103', particle=0, overrides: Overrides | None = None) -> FlightAnswer:
-        res = fl.integrate_profile(self.engine, prof, quantity=quantity, particle=particle, overrides=overrides)
+    def flight(self, prof: fl.Profile, quantity='E103', particle=0, overrides: Overrides | None = None,
+               mode: str = 'current') -> FlightAnswer:
+        res = fl.integrate_profile(self.engine_for(mode), prof, quantity=quantity, particle=particle, overrides=overrides)
         return FlightAnswer(float(res.dose), res.unit, res.quantity, 'ours', result=res)
 
 
@@ -499,8 +521,8 @@ class DualBackend:
         return self.points([r], redo)[0]
 
     def flight(self, prof: fl.Profile, quantity='E103', particle=0, overrides: Overrides | None = None,
-               redo: bool = False) -> FlightAnswer:
-        a = self.ours.flight(prof, quantity, particle, overrides)
+               redo: bool = False, mode: str = 'current') -> FlightAnswer:
+        a = self.ours.flight(prof, quantity, particle, overrides, mode=mode)
         # same-stride totals on both sides so the comparison is of the physics, not the sampling
         reqs = flight_point_requests(prof, quantity, particle, overrides, self.flight_stride)
         if not all(r.has_reference() and not self._past_table(r.year, r.month) for r in reqs):

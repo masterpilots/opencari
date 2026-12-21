@@ -184,7 +184,7 @@ epochs, and holds the last one after 2030.
   `open-forecast` when the 2030 forecast grid enters the blend (dates after 2025.0); flights report the latest met.
   `Overrides(faa_maps=True)` (or `faa_maps` in a service request) uses the program's grids alone, held at 2010, as
   CARI-7A does; `Engine(open_cutoffs=False)` turns the open grids off for the whole engine. The dual backend always
-  compares the program with the engine on the program's grids, so the comparison measures the reimplementation, not the
+  compares the program with the engine on the program's grids, so the comparison measures the implementation, not the
   field update. Nothing here is an FAA product or a measurement: it is the program's method applied to the current field.
 
 ## 3. Altitude, depth and horizon (`atmosphere.py`)

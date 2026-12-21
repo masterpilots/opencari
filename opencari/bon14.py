@@ -1,4 +1,4 @@
-"""Badhwar-O'Neill 2014 galactic cosmic ray model (CARI-7A GCR model 3), reimplemented from
+"""Badhwar-O'Neill 2014 galactic cosmic ray model (CARI-7A GCR model 3), implemented from
 NASA/TP-2015-218569 (O'Neill, Golge, Slaba 2015): the steady-state, spherically symmetric
 Fokker-Planck (Parker) equation
 

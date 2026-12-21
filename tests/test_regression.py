@@ -23,7 +23,7 @@ pytestmark = pytest.mark.skipif(not (DATA / 'SHOWERS').is_dir(), reason='CARI-7A
 
 @pytest.fixture(scope='module')
 def eng():
-    return opencari.Engine(DATA, open_cutoffs=False)          # compared with the FAA program: its grids
+    return opencari.Engine(DATA, compat='faa')                # compared with the FAA program: full compatibility mode
 
 
 def test_points(eng):
@@ -37,14 +37,12 @@ def test_points(eng):
         rel = r.value / p['binary'] - 1
         if p['P'] == 0:
             (tot if p['alt_ft'] >= 10000 else low).append(rel)
-        elif eng.ext.has(kind, p['P']):
+        else:
             part.append(rel)
     tot, low, part = np.abs(tot), np.abs(low), np.abs(part)
-    assert np.median(tot) < 0.002
-    assert np.percentile(tot, 95) < 0.006
-    assert tot.max() < 0.01
-    assert np.percentile(part, 95) < 0.02
-    assert low.max() < 0.01
+    # the program's numerics (faanum): every point agrees with its printed 5 digits to within rounding
+    for v in (tot, low, part):
+        assert np.median(v) < 2e-5 and np.percentile(v, 95) < 6e-5 and v.max() < 1e-4
 
 
 def test_flights(eng):
@@ -55,11 +53,11 @@ def test_flights(eng):
         assert res.dose == pytest.approx(ref['big_binary'][prof.name], rel=0.02), prof.name   # F-BIG: the binary's BIG mode
     prof = flight.parse_deg(ref['deg_text'])
     res = flight.integrate_profile(eng, prof)
-    assert res.dose == pytest.approx(ref['deg_binary_total'], rel=0.01)
+    assert res.dose == pytest.approx(ref['deg_binary_total'], rel=5e-5)
     for (t, lat, lon, depth, rate, cum), (blat, blon, bdepth, brate) in zip(res.steps, ref['deg_steps']):
         assert lat == pytest.approx(blat, abs=1e-4) and lon % 360 == pytest.approx(blon, abs=1e-4)
-        assert depth == pytest.approx(bdepth, abs=5e-3)
-        assert rate == pytest.approx(brate, rel=0.012)
+        assert depth == pytest.approx(bdepth, abs=1e-3)
+        assert rate == pytest.approx(brate, rel=1e-4)
 
 
 def test_model3():
@@ -81,7 +79,7 @@ def test_big_compat(eng):
     airports = flight.Airports(DATA)
     for prof in flight.parse_big(ref['big_text'], airports):
         res = flight.integrate_big_compat(eng, prof)
-        assert res.dose == pytest.approx(ref['big_binary'][prof.name], rel=0.01), prof.name
+        assert res.dose == pytest.approx(ref['big_binary'][prof.name], rel=5e-5), prof.name   # to the program's printed digits
 
 
 def test_warnings_and_validation(eng):

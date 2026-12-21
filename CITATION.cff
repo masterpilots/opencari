@@ -1,9 +1,9 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it and the paper below."
 type: software
-title: "OpenCARI: an open reimplementation of the FAA CARI-7A aircrew cosmic-radiation dose program"
-version: "0.2.5"
-date-released: "2026-12-09"
+title: "OpenCARI: an open, independent implementation of the FAA's CARI-7A aircrew cosmic-radiation dose model"
+version: "0.2.9"
+date-released: "2026-12-21"
 license: Apache-2.0
 repository-code: "https://github.com/masterpilots/opencari"
 url: "https://opencari.org"
@@ -15,7 +15,7 @@ authors:
     affiliation: "Masterpilots LLC"
 preferred-citation:
   type: article
-  title: "OpenCARI: an open reimplementation of the FAA CARI-7A aircrew dose program"
+  title: "OpenCARI: an open, independent implementation of the FAA CARI-7A aircrew dose model"
   authors:
     - family-names: Bousono
       given-names: Carlos

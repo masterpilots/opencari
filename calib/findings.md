@@ -2,7 +2,7 @@
 
 Each entry: what was asked, how it was measured, the rule adopted, status. The binary is the
 public FAA package (`cari_7Aexe.zip`, SHA-256 `6e330e8b...3cf0cf`, Linux executable
-`opencari_4.2.0(intel_linux)`), run in the cloud container with `DIAGNOSE = YES` where noted. The
+`cari7a_4.2.0(intel_linux)`), run in the cloud container with `DIAGNOSE = YES` where noted. The
 diagnostic file `DIAGNOSE/DIAGDAP.DAT` prints, for every ion Z and spectrum bin e, the response
 `ftdcc`, the cumulative dose and the primary flux. Nothing here comes from FAA source code; all of
 it is program output or published FAA documentation. Status: **settled** (rule reproduces the
@@ -135,7 +135,8 @@ the 918.35 value times exp(−(X − 918.35)/190.44 g/cm²) (ratio 0.54197 at 10
 0.54193–0.54201 over 2,600 ion × energy cells and six quantity/particle combinations). The 1035.1
 node of the tables is unused. Where the 190.44 g/cm² attenuation length comes from is not in the
 documentation (it is not the ratio of the two nodes of any column). Implemented in
-`Response.at_depth`; the 2,000–8,000 ft random points went from ±10 % to 0.3 %.
+`Response.at_depth`; the 2,000–8,000 ft random points went from ±10 % to 0.3 % (with the exact numerics of engine 0.2.9,
+21 Dec 2026: 0.002 %).
 
 ## F-SIGMA: the printed sigma — identified (program/engine median 1.002, 90 % within −0.1/+14.4 % on reference totals ≥ 10,000 ft; 0.9998 and −0.2/+0.1 % on 2,592 grid points), 4 Dec 2026, numbers 9 Dec 2026
 AM-21/5 (Uncertainty): the program combines standard uncertainties in quadrature assuming

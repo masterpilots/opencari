@@ -25,7 +25,7 @@ Mishev, A., Mikhailov, V. V. (2017), J. Geophys. Res. Space Phys. 122, 3875–38
 (University of Oulu).
 
 **Everything else in the dose engine** follows the FAA's CARI-7A method (Copeland, K., FAA Civil Aerospace Medical
-Institute; see METHODS.md and PROVENANCE.md). The engine is an independent reimplementation; it is not certified,
+Institute; see METHODS.md and PROVENANCE.md). The engine is an open, independent implementation of the FAA's CARI-7A model; it is not certified,
 reviewed or approved by the FAA, GFZ, the University of Oulu or the Bartol Research Institute.
 
 Short form (one line, small print): "Space weather: Kp index from GFZ Potsdam (CC BY 4.0); neutron-monitor data from

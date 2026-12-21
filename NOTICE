@@ -28,5 +28,5 @@ Institute) are read in place from a folder the user downloads and extracts; they
 and are not redistributed with it.
 
 Everything else in the dose engine follows the FAA's CARI-7A method (Copeland, K., FAA Civil Aerospace Medical
-Institute). This software is an independent reimplementation; it is not certified, reviewed or approved by the FAA,
+Institute). This software is an open, independent implementation of the FAA's CARI-7A model; it is not certified, reviewed or approved by the FAA,
 GFZ, the University of Oulu or the Bartol Research Institute.

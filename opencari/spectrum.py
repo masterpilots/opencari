@@ -111,10 +111,17 @@ class HeliocentricPotentials:
 
     def latest(self) -> tuple[int, int]:
         """Last month answered: the table's, or the open feed's when it runs further."""
-        return max(max(self.monthly), max(self.open) if self.open else (0, 0))
+        sig = (len(self.monthly), len(self.open))
+        c = getattr(self, '_latest_c', None)
+        if c is None or c[0] != sig:
+            c = self._latest_c = (sig, max(max(self.monthly), max(self.open) if self.open else (0, 0)))
+        return c[1]
 
     def latest_table(self) -> tuple[int, int]:
-        return max(self.monthly)
+        c = getattr(self, '_latest_t', None)
+        if c is None or c[0] != len(self.monthly):
+            c = self._latest_t = (len(self.monthly), max(self.monthly))
+        return c[1]
 
     def earliest(self) -> tuple[int, int]:
         """First month answered (reconstructed months included)."""
@@ -200,9 +207,9 @@ class IsoLIS:
 class HelioIsoSpectrum:
     """GCR model 4: ISO LIS modulated by the heliocentric potential."""
 
-    def __init__(self, data_dir, derived_dir):
+    def __init__(self, data_dir, derived_dir, reconstructed: bool = True, open_feed: bool = True):
         self.lis = IsoLIS(derived_dir)
-        self.hp = HeliocentricPotentials(data_dir)
+        self.hp = HeliocentricPotentials(data_dir, reconstructed=reconstructed, open_feed=open_feed)
 
     @functools.lru_cache(maxsize=256)
     def flux_for_U(self, U_mv: float) -> np.ndarray:
@@ -333,3 +340,69 @@ class Iso15390Spectrum:
     def potential(self, year: int, month: int) -> tuple[float, str, float | None]:
         """(the month's Wolf number, source, None): model 1 has no heliocentric potential."""
         return self.wolf(year, month), SOURCE_TABLE, None
+
+
+SOURCE_FILE = 'spectrum-file'
+SPE_FILES = {5: 'Feb56SPE.OUT', 6: 'Sep89SPE.OUT', 7: 'MY_MODEL.OUT'}
+
+
+def find_spectrum_file(data_dir, model: int):
+    """The program's GCR_MODELS file for model 5, 6 or 7, matched without regard to letter case (the Linux build
+    looks for upper-case names that the package does not ship)."""
+    d = pathlib.Path(data_dir) / 'GCR_MODELS'
+    want = SPE_FILES[int(model)].lower()
+    for f in d.iterdir() if d.is_dir() else ():
+        if f.name.lower() == want:
+            return f
+    raise FileNotFoundError(f'{SPE_FILES[int(model)]} not found in {d}')
+
+
+class FileSpectrum:
+    """GCR models 5, 6 and 7 of the program: a spectrum read from a file in the format of BO11_GCR.OUT (a first line
+    with a decimal year, header lines, then rows Z, E, F with E the total kinetic energy in GeV on the program's
+    100-point grid and F as the program reads it). Models 5 and 6 are NASA Langley's total-event proton spectra for
+    the February 1956 and September 1989 solar particle events; model 7 is a user file (MY_MODEL.OUT). The same
+    spectrum is used for every date: no solar modulation."""
+
+    def __init__(self, path):
+        self.path = pathlib.Path(path)
+        lines = self.path.read_text(errors='replace').splitlines()
+        self.label = ''
+        self.epoch = float(lines[0].split()[0])
+        flux = np.zeros((NZ, NE))
+        seen = np.zeros((NZ, NE), bool)
+        count = np.zeros(NZ, int)
+        self.off_grid = set()          # ions whose energies differ from this grid (e.g. another mass number)
+        for ln in lines[1:]:
+            parts = ln.replace(',', ' ').split()
+            try:
+                z, e, f = int(parts[0]), float(parts[1]), float(parts[2])
+            except (ValueError, IndexError):
+                if ln.strip() and not self.label and not ln.strip().upper().startswith('Z'):
+                    self.label = ln.strip()
+                continue
+            if not 1 <= z <= NZ:
+                continue
+            i = int(count[z - 1])                      # the program reads the rows in order, 100 per ion
+            if i >= NE:
+                raise ValueError(f'{self.path.name}: more than {NE} rows for Z={z}')
+            count[z - 1] += 1
+            if abs(np.log(E_TOTAL_GEV[z - 1, i] / e)) > 0.01:
+                self.off_grid.add(z)
+            flux[z - 1, i] = f
+            seen[z - 1, i] = True
+        if not seen[0].all():
+            raise ValueError(f'{self.path.name}: the proton spectrum is incomplete')
+        self._flux = flux
+        # NASA Langley's event spectra (models 5, 6) hold the whole event's fluence per (cm2 sr GeV); the program reads
+        # every spectrum file as a flux per (m2 s sr GeV). See docs/SPE-SCOPING.md, "Units of the event spectra".
+        self.event_fluence = 'SPE' in self.label.upper() or self.path.name.lower() in ('feb56spe.out', 'sep89spe.out')
+
+    def latest(self) -> tuple[int, int]:
+        return (9999, 12)
+
+    def flux(self, year: int, month: int) -> tuple[np.ndarray, float]:
+        return self._flux, 0.0
+
+    def potential(self, year: int, month: int) -> tuple[float, str, float | None]:
+        return 0.0, SOURCE_FILE, None

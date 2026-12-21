@@ -102,7 +102,11 @@ def test_update_script_offline(tmp_path, monkeypatch):
             + ''.join(f'2026-08-01T{h:02d}:00:00Z,213.0,5900,{6000 + (h % 3) * 30},1000.0\n' for h in range(24))
             + '2026-08-02T00:00:00Z,214.0,0,,1000.0\n'
             + ''.join(f'2026-12-01T{h:02d}:00:00Z,335.0,5900,{6100},1000.0\n' for h in range(5)))
+    definitive = ('# GFZ Kp test\n2026 07 31 00.0 01.50 0 0 2.333 9 1\n2026 07 31 03.0 04.50 0 0 6.000 80 1\n'
+                  '2026 07 31 06.0 07.50 0 0 1.000 4 0\n')
     def fake_get(url, params=None, timeout=60.0):
+        if 'Kp_ap_since' in url:
+            return definitive
         return json.dumps(gfz) if 'gfz' in url else oulu
     monkeypatch.setattr(swu, 'get', fake_get)
     monkeypatch.setenv('OPENCARI_FEED_FORBUSH', '1')
@@ -119,6 +123,8 @@ def test_update_script_offline(tmp_path, monkeypatch):
     assert dec and dec[0].split()[7] == 'P' and abs(float(dec[0].split()[6]) - 1.0) < 1e-6
     st = json.loads((tmp_path / 'feed_status.json').read_text())
     assert st['kp']['last_definitive_day'] == '20260801' and st['forbush']['hours'] == 30
+    kd = [l for l in (tmp_path / 'kp_definitive.txt').read_text().splitlines() if l[:1].isdigit()]
+    assert kd == ['20260731 2.333 6.000 -1.000 -1.000 -1.000 -1.000 -1.000 -1.000'] and st['kp_definitive']['days'] == 1
     # the engine reads what the script wrote
     monkeypatch.setenv('OPENCARI_FEED_DIR', str(tmp_path))
     eng = opencari.Engine(DATA)
@@ -144,3 +150,20 @@ def test_provisional_flag(feed, monkeypatch):
     assert res.provisional and res.kp_source == sw.SRC_FEED_NOWCAST and res.provisional_minutes == 90
     res = fl.integrate_profile(eng, fl.Profile('t', 2026, 8, 1, 24, waypoints=wp))                      # 23 UT: crosses into 2 Aug
     assert res.provisional and res.provisional_minutes == 30 and res.kp_source == sw.SRC_FEED_NOWCAST
+
+
+def test_igrf_check_offline(tmp_path, monkeypatch):
+    import importlib.util
+    if not (HERE.parent / 'tools' / 'igrf_check.py').exists():
+        pytest.skip('tools/igrf_check.py not in this tree')
+    spec = importlib.util.spec_from_file_location('igc', HERE.parent / 'tools' / 'igrf_check.py')
+    igc = importlib.util.module_from_spec(spec); spec.loader.exec_module(igc)
+    monkeypatch.setattr(sw, 'feed_dir', lambda data_dir=None: tmp_path)
+    monkeypatch.setattr(igc, 'exists', lambda url: url.endswith('igrf15coeffs.txt'))
+    assert igc.main([]) == 0
+    st = json.loads((tmp_path / 'igrf_status.json').read_text())
+    assert st['new_generation_available'] is True and 'IGRF-15' in st['action']
+    calls = []
+    monkeypatch.setattr(igc, 'exists', lambda url: calls.append(url) or False)
+    igc.main([])                                   # within the week: no new request
+    assert calls == []

@@ -31,12 +31,18 @@ def find_data_dir(explicit: str | None) -> pathlib.Path:
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog='opencari', description=f'opencari {__version__}: clean-room CARI-7A engine')
-    ap.add_argument('--data', help='folder with the FAA CARI-7A package files (SHOWERS, CUTOFFS, ...)')
-    ap.add_argument('--no-ext', action='store_true', help='leave out the EXT_FINAL term (binary EXT_FINAL = NO!)')
+    def common(parser, default):
+        parser.add_argument('--data', default=default, help='folder with the FAA CARI-7A package files (SHOWERS, CUTOFFS, ...)')
+        parser.add_argument('--no-ext', action='store_true', default=default, help='leave out the EXT_FINAL term (binary EXT_FINAL = NO!)')
+        parser.add_argument('--faa', action='store_true', default=default,
+                            help="full compatibility with the FAA program: only its own files (cutoff grids held at 2010, Kp, Forbush, potentials, airport positions)")
+    ap = argparse.ArgumentParser(prog='opencari', description=f'opencari {__version__}: an open, independent implementation of the FAA\'s CARI-7A model')
+    common(ap, None)
+    sub_common = argparse.ArgumentParser(add_help=False)
+    common(sub_common, argparse.SUPPRESS)              # the same options also after the command
     sub = ap.add_subparsers(dest='cmd', required=True)
 
-    p = sub.add_parser('point', help='dose rate at one location')
+    p = sub.add_parser('point', help='dose rate at one location', parents=[sub_common])
     p.add_argument('--lat', type=float, required=True); p.add_argument('--lon', type=float, required=True)
     g = p.add_mutually_exclusive_group(required=True)
     g.add_argument('--ft', type=float); g.add_argument('--km', type=float); g.add_argument('--depth', type=float)
@@ -47,15 +53,17 @@ def main(argv=None):
     p.add_argument('--kp', type=float); p.add_argument('--rv', type=float); p.add_argument('--forbush', type=float)
     p.add_argument('--by-ion', action='store_true')
 
-    r = sub.add_parser('run', help='run a CARI-format LOC, BIG or DEG file')
+    r = sub.add_parser('run', help='run a CARI-format LOC, BIG or DEG file', parents=[sub_common])
     r.add_argument('file'); r.add_argument('-o', '--out', help='output file (default: next to the input, CARI naming)')
     r.add_argument('--kind', default='E103', choices=['FLUX', 'E103', 'E60', 'H10', 'WBD', 'DSI5', 'DSI3', 'N64'],
                    help='for BIG/DEG files')
     r.add_argument('--particle', type=int, default=0)
     r.add_argument('--kp', type=float); r.add_argument('--rv', type=float); r.add_argument('--forbush', type=float)
+    r.add_argument('--faa-airports', action='store_true',
+                   help='use the FAA airport file as the program reads it, without the coordinate corrections')
 
     a = ap.parse_args(argv)
-    eng = Engine(find_data_dir(a.data), ext_final=not a.no_ext)
+    eng = Engine(find_data_dir(a.data), ext_final=not a.no_ext, compat='faa' if a.faa else None)
     ov = Overrides(kp=a.kp, rv=a.rv, forbush=a.forbush)
 
     if a.cmd == 'point':
@@ -77,7 +85,7 @@ def main(argv=None):
     path = pathlib.Path(a.file)
     ext = path.suffix.upper().lstrip('.')
     text = path.read_text(encoding='latin-1')
-    airports = fl.Airports(eng.data_dir)
+    airports = fl.Airports(eng.data_dir, faa_raw=a.faa_airports or a.faa)
     if ext == 'BIG':
         profs = fl.parse_big(text, airports)
         lines = [f' FLIGHTS FROM {path.name}\n']
@@ -85,6 +93,9 @@ def main(argv=None):
             res = fl.integrate_profile(eng, pr, a.kind, a.particle, ov)
             lines.append(f'{pr.name:<30s} {pr.origin:<6s} {pr.destination:<6s} {res.dose:11.4E}     {res.unit}, '
                          f'{res.quantity}  TOTAL      {pr.year:04d}/{pr.month:02d}/{pr.day:02d} H{pr.hour}\n')
+        for code, fix in sorted(airports.corrected.items()):
+            lines.append(f' NOTE: airport {code} position corrected ({fix[2]} in the FAA file: {fix[3]:.4f}, {fix[4]:.4f};'
+                         f' used: {fix[0]:.4f}, {fix[1]:.4f}). Use --faa-airports to keep the FAA position.\n')
         out = ''.join(lines); outpath = pathlib.Path(a.out) if a.out else path.with_suffix('.OUT')
     elif ext == 'DEG':
         pr = fl.parse_deg(text)

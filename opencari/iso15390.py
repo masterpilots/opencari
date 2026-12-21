@@ -38,7 +38,7 @@ EXTRA_REVERSALS = {25: 2023.3}
 # (sharp minima of the fit, calib/model1_fit.py) and used only when the executable's table is not at hand.
 CYCLE_OVERRIDES = {20: dict(wmin=1.9), 22: dict(wmin=0.9), 23: dict(wmin=0.0), 24: dict(wmin=0.0),
                    25: dict(wmin=0.0, wmax=78.0)}
-PROGRAM_EXE = 'opencari_4.2.0(intel_linux)'   # in the package root; holds the program's cycle tables
+PROGRAM_EXE = 'cari7a_4.2.0(intel_linux)'   # in the package root; holds the program's cycle tables
 TAU_LAG = 1.333333         # yr; the program's 16 months for Eq. 6
 LAG_ROUND = 'floor'       # lagged month of Eq. 2: the month containing t - dt (equal twelfths of the year)
 # The program starts cycle 24 between October 2007 and January 2008, not at the 2008.9 its ISSTMNX.DAT lists

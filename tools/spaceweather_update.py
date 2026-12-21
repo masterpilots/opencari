@@ -143,6 +143,47 @@ def update_forbush(feed: pathlib.Path, now: dt.datetime, status: dict, since: dt
                          'last_hour': max(cache) if cache else None, 'source': 'Oulu NM cosmicrays.oulu.fi (permission pending)'}
 
 
+GFZ_DEFINITIVE_URL = 'https://kp.gfz.de/app/files/Kp_ap_since_1932.txt'
+DEFINITIVE_EVERY_DAYS = 7               # the definitive index is published about monthly; a weekly read is enough
+
+
+def write_kp_definitive(text: str, feed: pathlib.Path) -> int:
+    """kp_definitive.txt: one line per day, YYYYMMDD and eight Kp values (thirds), -1 where the slot is not yet
+    definitive (last column D = 0 in GFZ's file). Used only with kp_record='definitive'. Returns the days written."""
+    days: dict[str, list[float]] = {}
+    for line in text.splitlines():
+        if not line or line[0] == '#':
+            continue
+        p = line.split()
+        if len(p) < 10 or not (p[0].isdigit() and p[1].isdigit() and p[2].isdigit()):
+            continue
+        try:
+            ymd, slot, kp = p[0] + p[1] + p[2], int(float(p[3]) // 3), float(p[7])
+        except ValueError:
+            continue
+        if 0 <= slot < 8:
+            days.setdefault(ymd, [-1.0] * 8)[slot] = kp if p[9] == '1' else -1.0
+    hdr = ['# GFZ definitive Kp, one line per day: YYYYMMDD and 8 three-hour values (-1: not yet definitive).',
+           '# Source: GFZ Helmholtz Centre for Geosciences, Potsdam, https://kp.gfz.de (CC BY 4.0); Matzka et al. (2021),',
+           '# Space Weather, doi:10.1029/2020SW002641. Used by the engine only with kp_record=\'definitive\'.']
+    rows = [f'{d} ' + ' '.join(f'{v:.3f}' for v in vals) for d, vals in sorted(days.items()) if any(v >= 0 for v in vals)]
+    tmp = feed / 'kp_definitive.txt.tmp'
+    tmp.write_text('\n'.join(hdr + rows) + '\n')
+    tmp.replace(feed / 'kp_definitive.txt')
+    return len(rows)
+
+
+def update_kp_definitive(feed: pathlib.Path, now: dt.datetime, status: dict, force: bool = False):
+    last = status.get('kp_definitive', {}).get('fetched')
+    if not force and last and (now - dt.datetime.fromisoformat(last)).days < DEFINITIVE_EVERY_DAYS \
+            and (feed / 'kp_definitive.txt').exists():
+        return
+    n = write_kp_definitive(get(GFZ_DEFINITIVE_URL, timeout=120), feed)
+    if n == 0:
+        raise ValueError('no definitive Kp read from ' + GFZ_DEFINITIVE_URL)
+    status['kp_definitive'] = {'fetched': now.isoformat(timespec='seconds'), 'days': n}
+
+
 def main(argv=None):
     import argparse
     ap = argparse.ArgumentParser(description='update the Kp and Forbush feeds')
@@ -162,6 +203,13 @@ def main(argv=None):
         rc = 1
     else:
         status.pop('kp_error', None)
+    try:
+        update_kp_definitive(feed, now, status)
+    except Exception as e:
+        status['kp_definitive_error'] = f'{now.isoformat(timespec="seconds")}: {type(e).__name__}: {e}'
+        rc = 1
+    else:
+        status.pop('kp_definitive_error', None)
     if os.environ.get('OPENCARI_FEED_FORBUSH', '0') == '1':
         print(OULU_TERMS, file=sys.stderr)
         try:

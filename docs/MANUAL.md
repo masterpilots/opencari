@@ -19,14 +19,41 @@ the FAA program see `calib/findings.md`; for the numbers see `VALIDATION.md`.
 ```
 python3 -m opencari point --lat LAT --lon LON (--ft FEET | --km KM | --depth GCM2) --date YYYY/MM[/DD]
                         [--hour H] [--kind E103|E60|H10|WBD|DSI5|DSI3|N64|FLUX] [--particle P]
-                        [--kp KP] [--rv GV] [--forbush F] [--by-ion] [--data DIR]
-python3 -m opencari run FILE.LOC | FILE.BIG | FILE.DEG   [--data DIR]
+                        [--kp KP] [--rv GV] [--forbush F] [--by-ion] [--faa] [--data DIR]
+python3 -m opencari run FILE.LOC | FILE.BIG | FILE.DEG   [--faa] [--faa-airports] [--data DIR]
 ```
 
 `point` prints the rate, its unit, the depth, altitude, cutoffs, Kp, Forbush factor, sky weight and
 the EXT_FINAL term. `run` writes the CARI output file next to the input (`.ANS` for LOC, `.OUT` for
 BIG, `.DAT` with per-minute rates for DEG) in the program's format, so existing CARI tooling reads
 it.
+
+**Full compatibility with the FAA program.** `--faa` (library: `Engine(data, compat='faa')`) gives the program's
+own results: only its own files are used, so the cutoff grids stay at the 2010 map for later dates, Kp, Forbush and
+heliocentric-potential values come only from its tables (no feeds after them, no reconstruction before them), and
+airport positions are those of its AIRPORTS.DAT, errors included. Every departure from the program that the engine
+offers (open cutoff grids, feeds, airport corrections, and any added later) is switched off in this mode, and the
+regression against the program's stored outputs (tests/test_regression.py) runs in it.
+
+**Options of the current mode** (library: fields of `Overrides`; API: the names in brackets). Each is off by
+default and switched off in FAA mode:
+- `storm_form='source'` (`storm: "source"`): the Kp storm correction in the form of its CREME source, with the factor
+  of the quiet cutoff that the printed formula lacks (paper Section 3.5, Table S32).
+- `map_1980='interpolated'` (`map_1980`): dates between 1965 and 1990 interpolate between the program's 1965 and 1990
+  cutoff maps, leaving out its 1980 map (paper Section 3.4).
+- `kp_record='definitive'` (`kp_record`): GFZ's definitive Kp wherever it is published, in place of the program's file
+  (which carries NOAA SWPC's estimated Kp from May 2018 and GFZ's nowcast from November 2024). Needs
+  `kp_definitive.txt` in the feed folder (tools/spaceweather_update.py writes it weekly).
+
+Every dated-hour result also carries `kp_quality` (definitive, estimated or nowcast: the series behind the Kp used),
+with a warning when it is not definitive, and `provisional` when a feed value may still be revised. Doses of H*(10)
+and effective dose carry `measured_range` (opencari/uncertainty.py): the range of measured H*(10) relative to the
+engine's value on 63 flights with an onboard TEPC (0.91 to 1.24 for 95 % of them), labeled with its basis; it is
+evidence from comparison, not a full uncertainty analysis.
+
+**Flown tracks.** `flight.profile_from_track(points)` (API: `POST /v1/track` with `points: [{time, lat, lon,
+alt_ft}]`) turns a flown track from ADS-B or FAA surveillance data into a profile: points sorted by time, thinned to
+30 s, geodesic and linear altitude between them, dated by the first point; gaps over 30 min are reported.
 
 Dates: `YYYY/MM` or `YYYY/MM/00` = monthly average; `YYYY/MM/DD` with `--hour 0` = daily average;
 `--hour 1..24` = that UT hour + 1 (CARI's code; `--hour 13` is 12:00–13:00 UT). Longitudes east

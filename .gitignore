@@ -4,3 +4,4 @@ __pycache__/
 .opencari-cache/
 data/feed/*.txt
 data/feed/*.json
+opencari-queue-state.json

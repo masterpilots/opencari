@@ -58,7 +58,7 @@ RATE_PER_S = 5.0            # per key, token bucket
 BURST = 20
 QUANTITIES = ['E103', 'E60', 'H10', 'WBD', 'DSI5', 'DSI3', 'N64', 'FLUX']
 CREDITS = [
-    'OpenCARI (Apache 2.0), an open reimplementation of the FAA CARI-7A program: https://github.com/masterpilots/opencari, '
+    'OpenCARI (Apache 2.0), an open, independent implementation of the FAA CARI-7A model: https://github.com/masterpilots/opencari, '
     'https://doi.org/10.5281/zenodo.24905855. Not an FAA product; not endorsed by the FAA.',
     'Kp index: GFZ Helmholtz Centre for Geosciences, Potsdam (CC BY 4.0).',
     'Apatity NM station, Polar Geophysical Institute (via NMDB). We acknowledge the NMDB database (www.nmdb.eu), '
@@ -119,11 +119,13 @@ class Keys:
         with self.lock:
             self._today()
             now = time.monotonic()
-            tok, last = self.buckets.get(rec['id'], [BURST, now])
-            tok = min(BURST, tok + (now - last) * RATE_PER_S)
+            rate = float(rec.get('rate', RATE_PER_S))      # a key may carry its own rate (the website's gateway key)
+            burst = float(rec.get('burst', BURST))
+            tok, last = self.buckets.get(rec['id'], [burst, now])
+            tok = min(burst, tok + (now - last) * rate)
             if tok < 1:
                 self.buckets[rec['id']] = [tok, now]
-                return False, 'rate limit: at most %g requests a second' % RATE_PER_S, 429
+                return False, 'rate limit: at most %g requests a second' % rate, 429
             used = self.used.get(rec['id'], 0)
             quota = int(rec.get('daily', DEFAULT_DAILY))
             if used + units > quota:
@@ -182,13 +184,36 @@ def options() -> dict:
             'field': {'default': 'current', 'values': {
                 'current': 'cutoff grids of the magnetic field as it is today (IGRF-14; most accurate)',
                 '2010': 'the FAA program\'s grids, held at 2010 for later dates (matches CARI-7A 4.2.0)'}},
+            'mode': {'default': 'current', 'values': {
+                'current': 'this engine with the updates listed here',
+                'faa': 'full compatibility with the FAA program CARI-7A 4.2.0: only its own files (cutoff grids held at '
+                       '2010, its Kp, Forbush and solar-potential tables, its airport positions) and none of the options below'}},
+            'storm': {'default': 'program', 'values': {
+                'program': 'the Kp storm correction as CARI-7A prints and runs it (Copeland 2020, eq. 8)',
+                'source': 'the same correction in the form of its CREME source, with the factor of the quiet cutoff '
+                          '(Adams et al. 1983); see the OpenCARI paper, Section 3.5'}},
+            'map_1980': {'default': 'program', 'values': {
+                'program': 'the program\'s 1980 cutoff map',
+                'interpolated': 'between its 1965 and 1990 maps, leaving out the 1980 map\'s equatorial Atlantic anomaly '
+                                '(paper Section 3.4)'}},
+            'kp_record': {'default': 'program', 'values': {
+                'program': 'the program\'s Kp file (from May 2018 SWPC\'s estimated Kp, from November 2024 GFZ\'s nowcast)',
+                'definitive': 'GFZ\'s definitive Kp wherever it is published (CC BY 4.0)'}},
             'kp, forbush, rv': 'optional overrides of the storm index, Forbush factor and cutoff (GV); for studies',
             'detail': 'true adds depth, cutoffs, solar potential and the factors used',
+            'answer': 'kp_quality (definitive | estimated | nowcast) for dated hours; measured_range {low, high, basis} '
+                      'for H10 and effective dose (from 63 measured flights; not in mode faa); options in force',
         },
         'flight': {
             'waypoints': f'[{{lat, lon, alt_ft, t_min}}, ...], 2..{MAX_WAYPOINTS}, t_min from takeoff, increasing',
             'year, month, day, ut_hour': 'takeoff date and UT hour (the engine steps through later hours)',
-            'quantity, particle, field': 'as for a point', 'steps': 'true returns the minute-by-minute rates',
+            'quantity, particle, field, mode, storm, map_1980, kp_record': 'as for a point',
+            'steps': 'true returns the minute-by-minute rates',
+        },
+        'track': {
+            'points': '[{time, lat, lon, alt_ft}, ...]: a flown track (ADS-B or FAA surveillance), time in ISO 8601 UTC or '
+                      'epoch seconds; points closer than 30 s are thinned; dated by the first point',
+            'quantity, particle, field, mode, storm, map_1980, kp_record, steps': 'as for a flight',
         },
         'limits': {'points_per_request': MAX_POINTS, 'waypoints_per_flight': MAX_WAYPOINTS,
                    'requests_per_second': RATE_PER_S, 'default_daily_units': DEFAULT_DAILY,
@@ -204,6 +229,25 @@ def _faa_maps(d: dict) -> bool:
             raise ValueError("field must be 'current' or '2010'")
         return f == '2010'
     return bool(d.get('faa_maps', False))
+
+
+def _options(d: dict) -> dict:
+    """mode and the options that depart from the program; mode 'faa' refuses them."""
+    mode = str(d.get('mode', 'current')).lower()
+    if mode not in ('current', 'faa'):
+        raise ValueError("mode must be 'current' or 'faa'")
+    o = {'mode': mode}
+    for k, field, allowed in (('storm', 'storm_form', ('program', 'source')), ('map_1980', 'map_1980', ('program', 'interpolated')),
+                              ('kp_record', 'kp_record', ('program', 'definitive'))):
+        v = str(d.get(k, 'program')).lower()
+        if v not in allowed:
+            raise ValueError(f"{k} must be " + ' or '.join(f"'{a}'" for a in allowed))
+        if mode == 'faa' and v != 'program':
+            raise ValueError(f"mode 'faa' reproduces the FAA program: {k} must be 'program'")
+        o[field] = v
+    if mode == 'faa' and str(d.get('field', '2010')).lower() != '2010':
+        raise ValueError("mode 'faa' reproduces the FAA program: field must be '2010' or left out")
+    return o
 
 
 def _check_point(d: dict):
@@ -225,7 +269,7 @@ def _point(d: dict) -> B.PointRequest:
     return B.PointRequest(lat=float(d['lat']), lon=float(d['lon']), year=int(d['year']), month=int(d['month']),
                           day=int(d.get('day', 0)), hour=_hour_code(d), alt_ft=d.get('alt_ft'), alt_km=d.get('alt_km'),
                           depth=d.get('depth'), quantity=d.get('quantity', 'E103'), particle=int(d.get('particle', 0)),
-                          kp=d.get('kp'), rv=d.get('rv'), forbush=d.get('forbush'), faa_maps=_faa_maps(d))
+                          kp=d.get('kp'), rv=d.get('rv'), forbush=d.get('forbush'), faa_maps=_faa_maps(d), **_options(d))
 
 
 def _public(out: dict) -> dict:
@@ -327,6 +371,13 @@ class Handler(BaseHTTPRequestHandler):
                         return self._send(400, {'error': 'name and email are required'})
                     rec, key = self.keys.create(str(body['name']), str(body['email']),
                                                 int(body.get('daily', DEFAULT_DAILY)), str(body.get('note', '')))
+                    if body.get('rate') or body.get('burst'):
+                        with self.keys.lock:
+                            if body.get('rate'):
+                                rec['rate'] = float(body['rate'])
+                            if body.get('burst'):
+                                rec['burst'] = float(body['burst'])
+                            self.keys._save_keys()
                     return self._send(200, {'id': rec['id'], 'key': key, 'daily': rec['daily']})
                 if p == '/v1/admin/keys/revoke':
                     return self._send(200, {'ok': self.keys.revoke(str(body.get('id', '')))})
@@ -341,6 +392,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not ok:
                     return self._send(code, {'error': msg})
                 out = _answer_json(be.point(req), bool(body.get('detail', False)))
+                out['mode'] = req.mode
                 return self._send(200, _public(out))
             if p == '/v1/points':
                 pts = body.get('points')
@@ -352,11 +404,25 @@ class Handler(BaseHTTPRequestHandler):
                 ok, msg, code = self.keys.charge(rec, len(reqs))
                 if not ok:
                     return self._send(code, {'error': msg})
-                res = [_public(_answer_json(a, bool(body.get('detail', False)))) for a in be.points(reqs)]
+                res = [_public(dict(_answer_json(a, bool(body.get('detail', False))), mode=q.mode)) for a, q in zip(be.points(reqs), reqs)]
                 for r in res:
                     r.pop('notice', None); r.pop('engine', None)
                 return self._send(200, {'results': res, 'engine': {'name': 'OpenCARI', 'version': ENGINE_VERSION},
                                         'notice': NOTICE})
+            track_notes = []
+            if p == '/v1/track':
+                pts = body.get('points')
+                if not isinstance(pts, list) or len(pts) < 2:
+                    return self._send(400, {'error': 'points must be a list of at least two {time, lat, lon, alt_ft}'})
+                try:
+                    prof_t, track_notes = fl.profile_from_track(
+                        [(x['time'], x['lat'], x['lon'], x['alt_ft']) for x in pts], name=str(body.get('name', ''))[:80],
+                        origin=str(body.get('origin', ''))[:8], destination=str(body.get('destination', ''))[:8])
+                except (KeyError, TypeError):
+                    return self._send(400, {'error': 'each point needs time (ISO 8601 UTC or epoch seconds), lat, lon and alt_ft'})
+                body = dict(body, year=prof_t.year, month=prof_t.month, day=prof_t.day, ut_hour=prof_t.hour - 1,
+                            waypoints=[{'lat': w.lat, 'lon': w.lon, 'alt_ft': w.alt_ft, 't_min': w.t_min} for w in prof_t.waypoints])
+                p = '/v1/flight'
             if p == '/v1/flight':
                 w = body.get('waypoints')
                 if not isinstance(w, list) or len(w) < 2:
@@ -379,8 +445,10 @@ class Handler(BaseHTTPRequestHandler):
                 ok, msg, code = self.keys.charge(rec, max(1, -(-int(wps[-1].t_min) // 60)))
                 if not ok:
                     return self._send(code, {'error': msg})
-                o = Overrides(kp=body.get('kp'), rv=body.get('rv'), forbush=body.get('forbush'), faa_maps=_faa_maps(body))
-                a = be.flight(prof, quantity=q, particle=int(body.get('particle', 0)), overrides=o)
+                opt = _options(body)
+                mode = opt.pop('mode')
+                o = Overrides(kp=body.get('kp'), rv=body.get('rv'), forbush=body.get('forbush'), faa_maps=_faa_maps(body), **opt)
+                a = be.flight(prof, quantity=q, particle=int(body.get('particle', 0)), overrides=o, mode=mode)
                 out = {'dose': a.dose, 'unit': a.unit, 'quantity': a.quantity, 'minutes': prof.minutes}
                 r = a.result
                 if r is not None:
@@ -388,8 +456,20 @@ class Handler(BaseHTTPRequestHandler):
                     if r.kp_source != 'not-used' or r.forbush_source != 'not-used':
                         out.update(kp_source=r.kp_source, forbush_source=r.forbush_source, provisional=r.provisional,
                                    provisional_minutes=r.provisional_minutes)
+                        if getattr(r, 'kp_quality', None):
+                            out['kp_quality'] = r.kp_quality
                     if r.dose_range is not None:
                         out['dose_range'] = list(r.dose_range)
+                    if mode != 'faa':
+                        from . import uncertainty
+                        mr = uncertainty.measured_range(a.dose, q)
+                        if mr:
+                            out['measured_range'] = {'low': mr[0], 'high': mr[1], 'basis': mr[2]}
+                    if any(getattr(o, k) != 'program' for k in ('storm_form', 'map_1980', 'kp_record')):
+                        out['options'] = {k: getattr(o, k) for k in ('storm_form', 'map_1980', 'kp_record') if getattr(o, k) != 'program'}
+                    out['mode'] = mode
+                    if track_notes:
+                        out['warnings'] = list(out.get('warnings', [])) + track_notes
                     if r.warnings:
                         out['warnings'] = list(r.warnings)
                     if body.get('steps'):

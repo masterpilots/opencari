@@ -17,7 +17,11 @@ average, 1..24 = UT hour + 1) or, with `ut_hour` given (0..23), that hour.
   POST /points     {points: [ ... as above ... ]}             -> {results: [...]}
   POST /flight     {name?, origin?, destination?, year, month, day?, hour?|ut_hour?, quantity?,
                     waypoints: [{lat, lon, alt_ft, t_min}, ...]}
-                                                              -> {dose, unit, steps?: [...]}
+                                                              -> {dose, unit, ..., kp_source?, provisional?,
+                                                                  kp_quality? (weakest series among the dated hours), steps?: [...]}
+  POST /track      {points: [{time, lat, lon, alt_ft}, ...], name?, origin?, destination?, year?, month?, day?,
+                    ut_hour?, quantity?, ...}                 -> as /flight, plus track: {date, start_ut_hour, points_used, notes}
+                    (a flown track: sorted, thinned to 30 s, dated by its first point unless date fields are given)
   GET  /discrepancies?since=ISO&limit=N                       -> rows of (ours, faa, conditions) above tolerance (kept)
   GET  /comparisons?since=ISO&limit=N                         -> every comparison of the last 30 days
   GET  /stats                                                 -> per-day comparison counts
@@ -77,6 +81,12 @@ def _answer_json(a: B.PointAnswer, detail: bool) -> dict:
         if r.potential_source in (spectrum.SOURCE_RECON, spectrum.SOURCE_OPEN):
             out['potential_sigma_mv'] = r.potential_sigma
             out['value_range'] = list(r.value_range) if r.value_range else None
+        if getattr(r, 'kp_quality', None):
+            out['kp_quality'] = r.kp_quality       # series behind the Kp used: definitive | estimated | nowcast
+        if getattr(r, 'measured_range', None):
+            out['measured_range'] = {'low': r.measured_range[0], 'high': r.measured_range[1], 'basis': r.measured_range[2]}
+        if getattr(r, 'options', None):
+            out['options'] = dict(r.options)
         if r.warnings:
             out['warnings'] = list(r.warnings)
     if detail and r is not None:
@@ -176,14 +186,27 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(400, {'error': 'too many points'})
                 ans = be.points(reqs, **redo)
                 return self._send(200, {'results': [_answer_json(a, bool(body.get('detail', False))) for a in ans]})
-            if self.path == '/flight':
-                wps = [fl.Waypoint(float(w['lat']), float(w['lon']), float(w['alt_ft']), float(w['t_min']))
-                       for w in body['waypoints']]
-                if len(wps) < 2 or wps[-1].t_min <= 0:
-                    return self._send(400, {'error': 'need at least two waypoints with increasing t_min'})
-                prof = fl.Profile(name=body.get('name', ''), year=int(body['year']), month=int(body['month']),
-                                  day=int(body.get('day', 0)), hour=_hour_code(body), waypoints=wps,
-                                  origin=body.get('origin', ''), destination=body.get('destination', ''))
+            if self.path in ('/flight', '/track'):
+                notes = []
+                if self.path == '/flight':
+                    wps = [fl.Waypoint(float(w['lat']), float(w['lon']), float(w['alt_ft']), float(w['t_min']))
+                           for w in body['waypoints']]
+                    if len(wps) < 2 or wps[-1].t_min <= 0:
+                        return self._send(400, {'error': 'need at least two waypoints with increasing t_min'})
+                    prof = fl.Profile(name=body.get('name', ''), year=int(body['year']), month=int(body['month']),
+                                      day=int(body.get('day', 0)), hour=_hour_code(body), waypoints=wps,
+                                      origin=body.get('origin', ''), destination=body.get('destination', ''))
+                else:
+                    pts = body.get('points')
+                    if not isinstance(pts, list) or len(pts) < 2:
+                        return self._send(400, {'error': 'need at least two track points'})
+                    prof, notes = fl.profile_from_track([(p['time'], p['lat'], p['lon'], p['alt_ft']) for p in pts],
+                                                        name=body.get('name', ''), origin=body.get('origin', ''),
+                                                        destination=body.get('destination', ''))
+                    # the track dates itself; date fields given with it replace that date, as for /flight
+                    if 'year' in body:
+                        prof.year, prof.month = int(body['year']), int(body['month'])
+                        prof.day, prof.hour = int(body.get('day', 0)), _hour_code(body)
                 o = Overrides(kp=body.get('kp'), rv=body.get('rv'), forbush=body.get('forbush'),
                               faa_maps=bool(body.get('faa_maps', False)))
                 a = be.flight(prof, quantity=body.get('quantity', 'E103'), particle=int(body.get('particle', 0)), overrides=o, **redo)
@@ -195,10 +218,15 @@ class Handler(BaseHTTPRequestHandler):
                         out['kp_source'] = a.result.kp_source; out['forbush_source'] = a.result.forbush_source
                         out['provisional'] = a.result.provisional
                         out['provisional_minutes'] = a.result.provisional_minutes
+                        if getattr(a.result, 'kp_quality', None):
+                            out['kp_quality'] = a.result.kp_quality   # weakest series among the dated hours
                     if a.result.dose_range is not None:
                         out['dose_range'] = list(a.result.dose_range)
                     if a.result.warnings:
                         out['warnings'] = list(a.result.warnings)
+                if self.path == '/track':
+                    out['track'] = {'date': f'{prof.year:04d}-{prof.month:02d}-{prof.day:02d}', 'start_ut_hour': prof.hour - 1,
+                                    'points_used': len(prof.waypoints), 'notes': notes}
                 if body.get('steps') and a.result is not None:
                     out['steps'] = [{'t': t, 'lat': la, 'lon': lo, 'depth': dp, 'rate': rt, 'cumulative': cu}
                                     for t, la, lo, dp, rt, cu in a.result.steps]

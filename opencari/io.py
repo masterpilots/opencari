@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import dataclasses
+import math
 import re
 
 from .engine import Engine, Overrides, Result
@@ -68,19 +69,38 @@ def parse_loc(text: str, airports: fl.Airports | None = None) -> list[LocRequest
 KIND_CODES = {1: 'FLUX', 2: 'E103', 3: 'E60', 4: 'H10', 5: 'WBD', 6: 'DSI5', 7: 'DSI3', 8: 'N64'}
 
 
+_LINE_ENGINES: dict = {}
+
+
+def _engine_for(eng: Engine, gcr: int) -> Engine:
+    """The engine for a LOC line's own GCR model (C field), sharing the base engine's settings."""
+    if gcr == eng.gcr_model or gcr not in (1, 2, 3, 4, 5, 6, 7):
+        return eng
+    key = (id(eng), gcr)
+    if key not in _LINE_ENGINES:
+        _LINE_ENGINES[key] = Engine(eng.data_dir, ext_final=eng.ext_final, gcr_model=gcr, compat=eng.compat,
+                                    numerics=eng.numerics)
+    return _LINE_ENGINES[key]
+
+
 def run_loc(eng: Engine, requests, overrides: Overrides | None = None) -> list[tuple[LocRequest | str, Result | None]]:
+    """Each line's C (GCR model) and S (superposition) fields are honored as the FAA program reads them. The program
+    finds the S field by the first letter S on the line, so a southern-latitude line ("S, ...") never gets the
+    superposition approximation, whatever its S field says (identified 20 Dec 2026); that is reproduced too."""
     out = []
     for rq in requests:
         if isinstance(rq, str):
             out.append((rq, None)); continue
         kw = {'G': 'depth', 'F': 'alt_ft', 'K': 'alt_km'}[rq.unit]
-        r = eng.dose_rate(rq.lat, rq.lon, **{kw: rq.alt}, year=rq.year, month=rq.month, day=rq.day, hour=rq.hour,
-                          quantity=KIND_CODES[rq.kind], particle=rq.particle, overrides=overrides)
+        ov = overrides or Overrides()
+        sup = bool(rq.superposition) and math.copysign(1.0, rq.lat) > 0 and not rq.airport
+        if sup != ov.superposition:
+            ov = dataclasses.replace(ov, superposition=sup)
+        e = _engine_for(eng, rq.gcr)
+        r = e.dose_rate(rq.lat, rq.lon, **{kw: rq.alt}, year=rq.year, month=rq.month, day=rq.day, hour=rq.hour,
+                        quantity=KIND_CODES[rq.kind], particle=rq.particle, overrides=ov)
         out.append((rq, r))
     return out
-
-
-ANS_HEADER = '     LAT,       LON,     ALTITUDE,    DATE,    HR, VCR(GV), PARTICLE,  DOSE RATE,     SIGMA,        UNIT,      QUANTITY \n'
 
 
 def format_ans(results) -> str:

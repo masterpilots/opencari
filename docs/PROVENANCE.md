@@ -6,7 +6,7 @@ All numerical inputs come from the public FAA CARI-7A package `cari_7Aexe.zip` (
 
 | file | bytes | SHA-256 | role |
 |---|---|---|---|
-| `opencari_4.2.0(intel_linux)` | 1812133 | `7546c66edfb030dd00608761f211c816db07e41ce334b3359f71000d8bdd5bfe` | reference executable (not run by the engine) |
+| `cari7a_4.2.0(intel_linux)` | 1812133 | `7546c66edfb030dd00608761f211c816db07e41ce334b3359f71000d8bdd5bfe` | reference executable (not run by the engine) |
 | `cari7a420.exe` | 1677312 | `9637539555482f428ad23482c0ea75657e57985c3a887e1802556e2018305879` | reference executable (not run by the engine) |
 | `README.TXT` | 27910 | `a5a3e94288de1cb6da2dd22dc5cf493b776287bf52d9c57c9d48041928341771` | documentation |
 | `Linux_user_note.txt` | 986 | `85a955321316d1d44b41f85d651c450e904260eb52f81b67e7329c658a855d64` | documentation |
@@ -15,7 +15,7 @@ All numerical inputs come from the public FAA CARI-7A package `cari_7Aexe.zip` (
 | `SOLARMOD/MORDATES.2K` | 53 | `29c5cf10776a467f5b8b4dede343e474cdbbc793b5e499ba5698ee7f4bfee523` | user overrides of potentials |
 | `KP_INDEX/KP_INDEX.TXT` | 1450712 | `b83e8c81165a6c82174efa8cb1f0b04004a1bdd472a6539f62892872ef93f6f3` | Kp index 1958-2026 (NGDC/GFZ format) |
 | `FORBUSH/FORBUSH.DAT` | 28645631 | `7a7cd5bcfe5071108ed683a3503607b76e4b6d3e61c53d8a22b92b1cda301107` | hourly neutron-monitor ratios 1957-2026 (WDCCR data, FAA processed) |
-| `AIRPORTS/AIRPORTS.DAT` | 463764 | `bfce8ff3726364b1d50df500c9e7606f95da1be6a7dbafb3d9ddd2c0525e6dea` | airport coordinates |
+| `AIRPORTS/AIRPORTS.DAT` | 463764 | `bfce8ff3726364b1d50df500c9e7606f95da1be6a7dbafb3d9ddd2c0525e6dea` | airport coordinates; 117 entries with a wrong sign or digit are corrected by default from OurAirports (public domain) in `opencari/airport_corrections.py`, see `docs/AIRPORTS-AUDIT.md` |
 | `AIRPORTS/NEWPORTS.DAT` | 4914 | `073e86fcea5ebb031a05a7e56f61ec5438f55ff5d7a1cc767cdad9a40dcc5c23` | user airports |
 | `CUTOFFS/DGRF1990.1X1` | 447804 | `568be10a007ea318779fdd8552ac1f90c8dac135ec8a80ee27ca377f15aefce1` | vertical cutoff grid (Smart and Shea) |
 | `CUTOFFS/IGRF1980.1X1` | 447804 | `f48705c6b647caea63ca757aa274fb35b1b6b2c96428bc7233af36459a1ca3d5` | vertical cutoff grid (Smart and Shea) |

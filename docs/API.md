@@ -3,8 +3,8 @@
 Base URL: `https://opencari.org/v1`. Full documentation, a calculator and key sign-up: https://opencari.org.
 Every request but `/health` and `/options` needs `Authorization: Bearer <key>`. JSON in, JSON out. CORS is open.
 
-Model estimates, not measurements; not a dosimeter. OpenCARI is an open reimplementation of the FAA CARI-7A
-program; it is not an FAA product and is not endorsed by the FAA. Every answer carries `engine`, `notice` and,
+Model estimates, not measurements; not a dosimeter. OpenCARI is an open, independent implementation of the FAA's CARI-7A model;
+it is not an FAA product and is not endorsed by the FAA. Every answer carries `engine`, `notice` and,
 where they apply, `warnings`; `/options` lists the credits a user must show.
 
 ## Defaults are the most accurate settings

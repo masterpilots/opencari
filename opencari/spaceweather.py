@@ -28,6 +28,21 @@ import numpy as np
 SRC_FILE = 'faa-file'
 SRC_FEED = 'feed'
 SRC_FEED_NOWCAST = 'feed-nowcast'
+SRC_DEFINITIVE = 'gfz-definitive'               # kp_record='definitive': GFZ's definitive Kp in place of the program's file
+
+
+def faa_kp_quality(year: int, month: int) -> str:
+    """Which series the program's Kp file (CARI-7A 4.2.0) carries for a month (paper Table S20): GFZ definitive to
+    April 2018, NOAA SWPC's estimated Kp from May 2018 to August 2024, definitive again in September and October 2024,
+    GFZ's nowcast from November 2024."""
+    ym = year * 100 + month
+    if ym < 201805:
+        return 'definitive'
+    if ym <= 202408:
+        return 'estimated'
+    if ym <= 202410:
+        return 'definitive'
+    return 'nowcast'
 SRC_FEED_PROVISIONAL = 'feed-provisional'
 SRC_NONE = 'none'
 SRC_FEED_OPEN = 'feed-open'                    # Apatity (NMDB) or Mawson, after the FAA file and the (opt-in) Oulu feed (METHODS section 1c)
@@ -63,7 +78,9 @@ class KpIndex:
             self.kp[ymd] = vals
         self.last_file_day = max(self.kp) if self.kp else 0
         self.feed: dict[int, tuple[list[int], str]] = {}       # ymd -> (digits, 'D' | 'N')
-        fp = (pathlib.Path(feed) if feed else feed_dir(data_dir)) / 'kp_feed.txt'
+        self._feed_dir = pathlib.Path(feed) if feed else feed_dir(data_dir)
+        self.definitive = None                                 # loaded on first use (kp_record='definitive')
+        fp = self._feed_dir / 'kp_feed.txt'
         if fp.exists():
             for line in fp.read_text().splitlines():
                 p = line.split()
@@ -75,10 +92,29 @@ class KpIndex:
                 digits = [kp_digit(float(x)) if float(x) >= 0 else -1 for x in p[1:9]]
                 self.feed[ymd] = (digits, p[9][:1].upper())
 
-    def lookup(self, year: int, month: int, day: int, ut_hour: int) -> tuple[int | None, str]:
-        """(integer Kp or None, source)."""
+    def _load_definitive(self):
+        """GFZ's definitive Kp (kp_definitive.txt in the feed folder, written by tools/spaceweather_update.py from
+        Kp_ap_since_1932.txt; CC BY 4.0, Matzka et al. 2021): ymd -> 8 integer digits (-1 where not definitive)."""
+        self.definitive: dict[int, list[int]] = {}
+        fp = self._feed_dir / 'kp_definitive.txt'
+        if fp.exists():
+            for line in fp.read_text().splitlines():
+                p = line.split()
+                if len(p) < 9 or not p[0].isdigit():
+                    continue
+                self.definitive[int(p[0])] = [kp_digit(float(x)) if float(x) >= 0 else -1 for x in p[1:9]]
+
+    def lookup(self, year: int, month: int, day: int, ut_hour: int, record: str = 'program') -> tuple[int | None, str]:
+        """(integer Kp or None, source). record='definitive' takes GFZ's definitive Kp wherever it exists, in place
+        of the program's file (whose 2018-2024 span is SWPC's estimated Kp and later span GFZ's nowcast)."""
         ymd = year * 10000 + month * 100 + day
         slot = max(0, min(7, ut_hour // 3))
+        if record == 'definitive':
+            if self.definitive is None:
+                self._load_definitive()
+            dv = self.definitive.get(ymd)
+            if dv is not None and dv[slot] >= 0:
+                return dv[slot], SRC_DEFINITIVE
         v = self.kp.get(ymd)
         if v is not None and v[slot] >= 0:
             return v[slot], SRC_FILE
@@ -89,6 +125,15 @@ class KpIndex:
 
     def value(self, year: int, month: int, day: int, ut_hour: int) -> int | None:
         return self.lookup(year, month, day, ut_hour)[0]
+
+
+FORBUSH_MAX = 1.3
+
+
+def _gle(r: float) -> float:
+    """The program uses no hourly ratio above 1.3 (ground-level enhancement spikes): such an hour counts as 1,
+    in the hourly factor and in the daily mean alike (finding F-FORBUSH-GLE; 48 hours of the file)."""
+    return 1.0 if r > FORBUSH_MAX else r
 
 
 class Forbush:
@@ -173,13 +218,13 @@ class Forbush:
         k = ((year * 100 + month) * 100 + day) * 100 + ut_hour
         i = np.searchsorted(self.key, k)
         if i < len(self.key) and self.key[i] == k and k not in self.missing:
-            return float(self.ratio[i]), SRC_FILE
+            return _gle(float(self.ratio[i])), SRC_FILE
         f = self.feed.get(k)
         if f is not None:
-            return f[0], (SRC_FEED if f[1] == 'F' else SRC_FEED_PROVISIONAL)
+            return _gle(f[0]), (SRC_FEED if f[1] == 'F' else SRC_FEED_PROVISIONAL)
         f = self.open_feed.get(k)
         if f is not None:
-            return f[0], (SRC_FEED_OPEN if f[1] == 'F' else SRC_FEED_OPEN_PROVISIONAL)
+            return _gle(f[0]), (SRC_FEED_OPEN if f[1] == 'F' else SRC_FEED_OPEN_PROVISIONAL)
         return 1.0, SRC_NONE
 
     def lookup(self, year: int, month: int, day: int, ut_hour: int | None) -> tuple[float, str, int]:

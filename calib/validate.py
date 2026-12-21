@@ -22,8 +22,8 @@ ap = argparse.ArgumentParser()
 ap.add_argument('--grid', default='./grid-runs', help='folder with the author\'s GRID and VCRMAP program runs')
 a = ap.parse_args()
 DATA = pathlib.Path(os.environ.get('OPENCARI_DATA', refbin.PKG))
-eng = opencari.Engine(DATA)
-eng_noext = opencari.Engine(DATA, ext_final=False)
+eng = opencari.Engine(DATA, compat='faa')               # validation is against the program: its own files only
+eng_noext = opencari.Engine(DATA, ext_final=False, compat='faa')
 L = []
 
 
@@ -83,7 +83,7 @@ for P in sorted(set(part[:, 2])):
 
 # 2b. GCR model 3 (Badhwar-O'Neill 2014)
 ref3 = json.load(open(ROOT / 'tests' / 'reference' / 'points_model3.json'))['points']
-eng3 = opencari.Engine(DATA, gcr_model=3)
+eng3 = opencari.Engine(DATA, gcr_model=3, compat='faa')
 rel3 = []
 for p in ref3:
     y, m, d = [int(x) for x in p['date'].split('/')]

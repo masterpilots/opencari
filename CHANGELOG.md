@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.9
+
+- FAA compatibility mode (`Engine(compat='faa')`, GCR model 4) reproduces CARI-7A 4.2.0 to its printed digits.
+  With the FAA executable in the data folder the engine reads the program's remaining numerical parameters
+  from it; it then agrees with the program's unrounded values to
+  within 7 x 10^-10 (Monte Carlo: 100,000 points and 300 flights). Without the executable it uses its own
+  numerics, about 0.3 % from the program at the 95th percentile. The conventions that make the difference are
+  listed in METHODS and in the paper's Table 1. The release carries no FAA code or data file; the numerical
+  constants it uses from the program are in data/derived/faa_numerics.json, with their source in calib/exact/NOTES.md.
+- Program options: superposition, vehicle shielding and NVCR=4 (`Overrides(nvcr=4)`), each exact against the
+  program.
+- Flown tracks: `flight.profile_from_track(points)`; Kp quality (`kp_quality`) on every dated-hour result.
+- About 300 times faster than the program per point (0.065 ms), with identical results.
+
 ## 0.2.5
 
 - Software and comparison dataset are released together under one number. The package version string is

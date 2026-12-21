@@ -54,13 +54,15 @@ def parse_grid(path: pathlib.Path) -> np.ndarray:
 
 
 def decimal_year(year: int, month: int, day: int) -> float:
-    """CARI convention (finding F-EPOCH): year + (day of year)/365, monthly averages use day 15,
-    yearly averages (month 0) use mid-year."""
+    """CARI convention (findings F-EPOCH, dt2dyear_ read 20 Dec 2026): year + (day of year)/(days in the year), with
+    29 February and a 366-day divisor in leap years; monthly averages use day 15, yearly averages (month 0) mid-year.
+    The hour is not used."""
     if month == 0:
         return year + 0.5
+    leap = (year % 4 == 0 and year % 100 != 0) or year % 400 == 0
     d = 15 if day == 0 else day
-    doy = sum([31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][:month - 1]) + d
-    return year + doy / 365.0
+    doy = sum([31, 29 if leap else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][:month - 1]) + d
+    return year + doy / (366.0 if leap else 365.0)
 
 
 OPEN_DIR = pathlib.Path(__file__).resolve().parent.parent / 'data' / 'derived' / 'cutoff_grids'
@@ -121,23 +123,38 @@ class CutoffGrids:
         nxt = min(later) if later else max(self.open_kind)
         return self.open_kind[nxt]
 
-    def rv_quiet(self, lat: float, lon: float, dec_year: float, faa_only: bool = False) -> float:
-        """Vertical cutoff at 20 km, linear in decimal year between epochs, clamped outside."""
-        e = self.epochs[:self.n_faa] if faa_only else self.epochs
+    def rv_quiet(self, lat: float, lon: float, dec_year: float, faa_only: bool = False, skip_1980: bool = False) -> float:
+        """Vertical cutoff at 20 km, linear in decimal year between epochs, clamped outside.
+        skip_1980: leave out the program's 1980 map, which departs from the trend of its 1965 and 1990 maps by more
+        than 1 GV over the equatorial Atlantic (paper Section 3.4, Table S28); dates between 1965 and 1990 then
+        interpolate between those two maps. Not the program's behavior: off in compat='faa'."""
+        idx = list(range(self.n_faa if faa_only else len(self.epochs)))
+        if skip_1980:
+            idx = [i for i in idx if int(round(self.epochs[i])) != 1980]
+        e = [self.epochs[i] for i in idx]
         if dec_year <= e[0]:
-            return self.rv_epoch(0, lat, lon)
+            return self.rv_epoch(idx[0], lat, lon)
         if dec_year >= e[-1]:
-            return self.rv_epoch(len(e) - 1, lat, lon)
+            return self.rv_epoch(idx[-1], lat, lon)
         k = int(np.searchsorted(e, dec_year, side='right') - 1)
         t = (dec_year - e[k]) / (e[k + 1] - e[k])
-        return (1 - t) * self.rv_epoch(k, lat, lon) + t * self.rv_epoch(k + 1, lat, lon)
+        return (1 - t) * self.rv_epoch(idx[k], lat, lon) + t * self.rv_epoch(idx[k + 1], lat, lon)
 
 
 def storm_adjust(rv_quiet: float, kp: float | None) -> float:
     """Al Anid et al. (2009) storm correction, applied when Kp >= 5 (AM-19/04 Eqs 8-9)."""
     if kp is None or kp < 5:
         return rv_quiet
-    return 0.5 * (rv_quiet + 1.0 - 0.54 * math.exp(-rv_quiet / 2.9))
+    return (rv_quiet + 1.0 - math.exp(rv_quiet / -2.9000000953674316) * 0.5400000214576721) * 0.5   # float32 constants, as the program
+
+
+def storm_adjust_source(rv_quiet: float, kp: float | None) -> float:
+    """The same average in the form of its source: the CREME storm correction (Adams, Letaw & Smart, 1983, NRL MR 5099,
+    eq. 2; ECSS-E-ST-10-04C) gives the storm cutoff as Pc[1 - 0.54 exp(-Pc/2.9)], with the factor Pc that the printed
+    "noisy sun" value of Al Anid et al. (2009, eq. 5) lacks. Not the program's behavior: off in compat='faa'."""
+    if kp is None or kp < 5:
+        return rv_quiet
+    return 0.5 * (rv_quiet + rv_quiet * (1.0 - 0.54 * math.exp(-rv_quiet / 2.9)))
 
 
 def altitude_adjust(rv_20km: float, alt_km: float) -> float:
@@ -150,8 +167,9 @@ def altitude_adjust(rv_20km: float, alt_km: float) -> float:
 def apparent_cutoff(rv: float) -> float:
     """Three-zone fit to Dorman et al. (2008), AM-19/04 Eqs 4-6. Constants as the binary applies
     them (finding F-APCUT; the report prints two of them with typos)."""
-    if rv <= 8.66:
-        return rv * (1.00005566 + 2.912e-4 * rv)
-    if rv < 10.4:
-        return rv * (0.77372441 + 2.64169e-2 * rv)
-    return rv * (1.0343751 + 1.362115e-3 * rv)
+    # thresholds and coefficients as the program holds them (apcut_, read 20 Dec 2026): float32 bounds, double factors
+    if 8.663000106811523 > rv:
+        return rv * (0.0002912 * rv + 1.00005566)
+    if rv > 10.399999618530273:
+        return rv * (0.0013621150283142924 * rv + 1.0343751013278961)
+    return rv * (0.026416899636387825 * rv + 0.7737244069576263)

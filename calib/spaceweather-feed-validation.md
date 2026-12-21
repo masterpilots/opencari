@@ -57,7 +57,7 @@ Dose check on the sweep's 180 storm-hour cases (29 Oct 2003 and 10–11 May 2024
 | 10–11 May 2024 | +0.54 % | 1.38 % | 1.38 % |
 | 15 Jun 2020 (quiet) | −0.11 % | 0.50 % | 0.50 % |
 
-The storm-day flight of the sweep (BOS–LHR, 29 Oct 2003, 20 UT, 6.5 h): 22.515 µSv with the program's file, 22.731 with Oulu (+0.96 %), 23.576 with Thule + McMurdo (+4.7 %). The 1.4 % offset of 29 Oct 2003 is a normalization difference between today's Oulu series and the older processing in the program's file for that month; it is within the acceptance for the flight (1 %) and just above it for the worst hourly points (2.26 %).
+The storm-day flight of the sweep (BOS–LHR, 29 Oct 2003, 20 UT, 6.5 h): 22.483 µSv with the program's file, 22.699 with Oulu (+0.96 %), 23.542 with Thule + McMurdo (+4.7 %) (values from engine 0.2.9, 21 Dec 2026; earlier engines gave 22.515, 22.731 and 23.576). The 1.4 % offset of 29 Oct 2003 is a normalization difference between today's Oulu series and the older processing in the program's file for that month; it is within the acceptance for the flight (1 %) and just above it for the worst hourly points (2.26 %).
 
 ## What the feed does and does not reach
 
