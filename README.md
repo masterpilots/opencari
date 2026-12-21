@@ -8,7 +8,7 @@ Use it online at https://opencari.org: a calculator for every option, and an API
 teaching (documentation at https://opencari.org/docs, or `docs/API.md` here).
 
 CARI-7A is the FAA's name for its own program, which this software reproduces from public documents and the
-program's printed outputs. Agreement is with the program, not with measurements.
+program's outputs. Agreement is with the program, not with measurements.
 
 It is built only from public material: the FAA documentation reports (AM-21/4, AM-21/5, AM-21/6, AM-19/04),
 Copeland's 2017 paper and 2014 thesis, NASA/TP-2015-218569, and the data files that ship inside the FAA's public
@@ -90,7 +90,7 @@ Status, version 0.2.9. Differences are against the FAA executable run on the sam
 The NASEM row: the National Academies report *Assessing Radiation Exposure, Health Outcomes, and Mitigation
 Strategies for Flight Crewmembers* (2026) ran CARI-7A on 25 scenarios and printed the totals in whole
 microsieverts. The ten GCR-only scenarios were rerun from the published inputs; the engine agrees with the FAA
-executable to its printed digits on all ten (within 0.01 %) (`VALIDATION.md`, `tests/test_nas2026.py`). These are modeled doses, rounded,
+executable within its output's rounding on all ten (within 0.01 %) (`VALIDATION.md`, `tests/test_nas2026.py`). These are modeled doses, rounded,
 not measurements, and the report did not review this engine.
 
 ## Known gaps

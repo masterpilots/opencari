@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "opencari"
 version = "0.2.9"
-description = "OpenCARI, an open, independent implementation of the FAA's CARI-7A aircrew cosmic-radiation dose model, built from public documents and the program's printed outputs"
+description = "OpenCARI, an open, independent implementation of the FAA's CARI-7A aircrew cosmic-radiation dose model, built from public documents and the program's outputs"
 readme = "README.md"
 license = {text = "Apache-2.0"}
 requires-python = ">=3.10"

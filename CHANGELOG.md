@@ -2,7 +2,8 @@
 
 ## 0.2.9
 
-- FAA compatibility mode (`Engine(compat='faa')`, GCR model 4) reproduces CARI-7A 4.2.0 to its printed digits.
+- FAA compatibility mode (`Engine(compat='faa')`, GCR model 4) agrees with CARI-7A 4.2.0 to one part in a billion
+  and with its output to the five significant figures the program reports.
   With the FAA executable in the data folder the engine reads the program's remaining numerical parameters
   from it; it then agrees with the program's unrounded values to
   within 7 x 10^-10 (Monte Carlo: 100,000 points and 300 flights). Without the executable it uses its own
