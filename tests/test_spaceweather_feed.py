@@ -64,7 +64,7 @@ def test_forbush_feed_after_file(feed):
     assert n == 2 and abs(f - 1.0) < 1e-9 and src == sw.SRC_FEED
     assert fb.lookup(2026, 8, 7, None) == (1.0, sw.SRC_NONE, 0)
     assert fb.has_month(2026, 9) and not fb.has_month(2027, 1)
-    # the program's own days are unchanged by the feed: full 24 hours, file source
+    # the program's days are unchanged by the feed: full 24 hours, file source
     f, src, n = fb.lookup(2003, 10, 29, None)
     assert src == sw.SRC_FILE and n == 24 and 0.85 < f < 0.95
 

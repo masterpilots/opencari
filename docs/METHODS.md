@@ -16,7 +16,7 @@ Flux per ion Z = 1..28 on CARI's 100-point grid in kinetic energy per nucleon, E
 
 (AM-21/4 Eqs 7–9; Gleeson and Axford 1967), U the heliocentric potential of the month from
 `SOLARMOD/MV-DATES.L99` (MV → GV), m = 0.938272 GeV. F0 is the ISO/Nymmik LIS as a numerical
-table derived from the program's own spectrum output (`data/derived/iso_lis_model4.csv`,
+table derived from the program's spectrum output (`data/derived/iso_lis_model4.csv`,
 PROVENANCE §2), interpolated log-log. Units: nuclei per (m² s sr GeV). Ions Z = 27, 28 are in the
 spectrum but have no shower table and do not contribute (as in the binary).
 
@@ -31,7 +31,7 @@ doi:10.1002/2016JA023819 (data file `Phi_Table_2017.txt`, University of Oulu, 19
 PROVENANCE §2 and §3).
 
 The two series are not the same quantity: the published φ is the force-field parameter for the
-Vos and Potgieter (2015) local interstellar spectrum, the program's U is its own heliocentric
+Vos and Potgieter (2015) local interstellar spectrum, the program's U is its heliocentric
 potential for the ISO LIS, and the two detector sets differ. They are made comparable by a
 quadratic fit U = a φ² + b φ + c on the 1958–1975 overlap (216 months; residual rms 29 MV, bias
 0 by construction; the era next to the gap, and the one whose stations are nearest the 1951–1964
@@ -39,7 +39,7 @@ Climax / Mount Washington record behind the published series). Checked on the wh
 overlap: rms 28 MV, with an era-to-era bias from −7/+9 MV (1958–1975) to +23/+30 MV (1996–2025)
 and a phase dependence (rms 12–18 MV below 700 MV of φ, 40 MV above). The join is shown, not
 hidden: reconstructed 1957-12 = 1,193 ± 44 MV against the table's 1958-01 = 1,151 MV, a jump of
-42 MV inside the stated σ and well inside the table's own month-to-month scatter in 1958–1960
+42 MV inside the stated σ and well inside the table's month-to-month scatter in 1958–1960
 (rms 103 MV).
 
 Each reconstructed month carries σ(U) = the fit's residual rms in that month's φ band with a
@@ -66,7 +66,7 @@ program's files are never written, and are read first wherever they have the hou
   the nowcast for the latest weeks (status D/N). The program's integer Kp is round(Kp): 2.333 (2+) → 2,
   2.667 (3−) → 3. Against the program's file, 1958–2017 agree to 0.07 % of the slots; from 2018 the program's
   file differs in 24 % of the slots (by one unit), 167 of them across the storm threshold
-  (`calib/spaceweather-feed-validation.md`). The reason is the file's own sources (its KP_INDEX/Readme.txt, and
+  (`calib/spaceweather-feed-validation.md`). The reason is the file's sources (its KP_INDEX/Readme.txt, and
   checked month by month against the archived series on 6 Dec 2026): NOAA NGDC files to April 2018, NOAA SWPC's
   estimated Kp from May 2018 to August 2024 (0.32 % of slots differ from the NCEI archive), GFZ definitive for
   September–October 2024, and GFZ's nowcast Kp from November 2024 to the file's end (0 of 5,104 slots differ
@@ -122,7 +122,7 @@ After the package's last month the engine reads two feed files rebuilt from open
   ahead; on the first months after the package (Aug–Oct 2026) U is 14–21 MV above the FAA table; sigma 0.7 % of R,
   src Y. When Apatity covers less than 70 % of a month, R on Apatity's scale from the Mawson neutron monitor
   (Australian Antarctic Division, CC BY 4.0; the Bureau of Meteorology's day files with per-tube counts),
-  then U = curve(R). The 17-tube count is rebuilt tube by tube: pressure-corrected minutes (the files' own
+  then U = curve(R). The 17-tube count is rebuilt tube by tube: pressure-corrected minutes (the files'
   coefficient 0.9852 %/mmHg about 737.43 mmHg), a robust screen of minutes, hours and whole tube-days (1.5 %
   tolerance), and the healthy tubes scaled by their fixed shares, so tube dropouts do not move the level.
   ln R = gain + ln M + two seasonal harmonics (M = the month's mean Mawson count; gain and season fitted to the
@@ -161,7 +161,7 @@ winter dips and is not used yet). The constants and their sources are in `data/d
 
 The program's last grid is for 2010 (IGRF2010.1X1); for later dates it holds that grid. Earth's field has moved since
 (the north magnetic pole toward Siberia, the South Atlantic weak spot west and deeper), so for later dates the engine
-blends through open grids for 2015, 2020, 2025 and a 2030 forecast, linear in decimal year as between the program's own
+blends through open grids for 2015, 2020, 2025 and a 2030 forecast, linear in decimal year as between the program's
 epochs, and holds the last one after 2030.
 
 - **How they are made.** The program's grids are Smart and Shea's trajectory-traced effective vertical cutoffs at 20 km
@@ -211,7 +211,7 @@ collapsed, NVCR = 0):
   secondary fluence (per second), 2.5760e-11 for NM-64 counts (F-UNITS);
 * 2π W · 3600 · 1e-4: solid angle of the visible sky (sr, halved for isotropic incidence), s/h,
   m²→cm²;
-* D_Q between nodes (the FAA program's own rules, identified from its diagnostic output,
+* D_Q between nodes (the FAA program's rules, identified from its diagnostic output,
   F-INTERP-E and F-INTERP-X): in primary energy, a natural cubic spline of D vs E on linear axes
   through all 19 nodes, zeros included (Numerical Recipes `spline`/`splint`), falling back to
   linear interpolation between the two bracketing nodes wherever the spline leaves their range,
@@ -225,7 +225,7 @@ collapsed, NVCR = 0):
   secondary for the main kinds) tabulated from the binary at 377 depths
   (`data/derived/ext_final_*.csv`, F-EXT). It is 1–7 % of E103 at cruise (up to 22 % at high
   cutoff and 92 % of the NM-64 count), scales with the spectrum model (12.3 % smaller with
-  model 3, its own table), and can be switched off.
+  model 3, a separate table), and can be switched off.
 * σ (Result.sigma): the program's SIGMA convention, sqrt(Σ (0.5·c_ij)²) over the ion × energy
   contributions c_ij of the integral (AM-21/5: 50 % per spectrum datum for models other than the
   standard ISO model, combined in quadrature; F-SIGMA). A convention, not an accuracy estimate:
@@ -246,7 +246,7 @@ the binary's DEG long-form output is reproduced to 0.2 %). BIG profiles: climb f
 elevation to the first en-route altitude in the stated minutes, en-route altitudes as steps,
 descent in the stated minutes; a timed flight advances through hours and days for the Kp and
 Forbush lookups. Airports from `AIRPORTS/AIRPORTS.DAT` (zoned-decimal signs; `NEWPORTS.DAT`
-first). `integrate_big_compat` reproduces the program's own BIG-mode sampling (half ground speed
+first). `integrate_big_compat` reproduces the program's BIG-mode sampling (half ground speed
 during climb and descent, the first cruise minute 1.5 minutes past the top of climb, the last
 cruise point repeated, the top-of-climb point dropped; F-BIG) to 0.4 % for comparisons with the
 program; `integrate_profile` is the better integration and the one the service uses.
@@ -280,7 +280,7 @@ what says whether the engine's agreement with the program moves when either side
 ## 5a. GCR model 1 (ISO 15390 with sunspot-driven modulation)
 
 `Engine(gcr_model=1)` computes the ISO 15390:2004 spectrum (its Equations 1–8 and Table 1) with the
-program's own conventions (`opencari/iso15390.py`, calibration `calib/model1_fit.py`, F-MODEL1):
+program's conventions (`opencari/iso15390.py`, calibration `calib/model1_fit.py`, F-MODEL1):
 
 - Wolf number W = 0.6 × the SILSO V2 monthly sunspot number in the program's `SUNSPOTS/SN_m_tot_V20.csv`
   (the file is read from the FAA package at run time; it is CC BY-NC and is not shipped here).
@@ -294,7 +294,7 @@ program's own conventions (`opencari/iso15390.py`, calibration `calib/model1_fit
 - Equation 1's fraction (W − Wmin)/(Wmax − Wmin) is not limited to 1 (in cycle 25 the 12-month mean has
   exceeded 78 since mid-2024, so the program's M changes sign); Equation 6 divides by Wmax.
 - The spectrum is evaluated at the 15th of each month on the program's energy grid; energy per nucleon uses
-  whole mass numbers, rigidity the standard's elemental masses. The EXT_FINAL term has its own table for this
+  whole mass numbers, rigidity the standard's elemental masses. The EXT_FINAL term has a separate table for this
   model (`data/derived/ext_final_table_model1.csv`).
 
 Against 139 spectra the program dumped (1958–2026): median 0.009 %, 95th percentile 0.045 %, max 0.13 %. On the

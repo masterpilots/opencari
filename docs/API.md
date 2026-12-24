@@ -29,7 +29,7 @@ where they apply, `warnings`; `/options` lists the credits a user must show.
 - `GET /usage`: today's units used and the daily quota for the key.
 
 Errors come back as `{"error": "..."}` with the HTTP status below; in `/points`, a bad point gives `{"error": "..."}`
-in its own slot and the rest are answered.
+in a separate slot and the rest are answered.
 
 ## Credits
 

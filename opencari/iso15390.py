@@ -28,7 +28,7 @@ REVERSALS = {19: 1958.21, 20: 1968.87, 21: 1979.96, 22: 1989.46, 23: 2000.71, 24
 
 # Implementation settings (determined from the program's output; see calib/model1_fit.py and calib/findings.md)
 SSN_TO_WOLF = 0.6          # SILSO version 2 to the Wolf (version 1) scale, as the program's README says
-# The standard lists t_n to cycle 24. The program's own table goes on to cycle 25 with 2023.3 (read from its
+# The standard lists t_n to cycle 24. The program's table goes on to cycle 25 with 2023.3 (read from its
 # executable when the package has it, see _program_tables; this value is the fallback).
 EXTRA_REVERSALS = {25: 2023.3}
 # Cycle 25 in the program is not taken from MONTHLY.TXT or ISSWMNX.DAT: its Wmax is a fixed 78.0 and its Wmin 0

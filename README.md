@@ -7,7 +7,7 @@ Version 0.2.9. The package was written for, and is used in, the LogAloft aircrew
 Use it online at https://opencari.org: a calculator for every option, and an API with free keys for research and
 teaching (documentation at https://opencari.org/docs, or `docs/API.md` here).
 
-CARI-7A is the FAA's name for its own program, which this software reproduces from public documents and the
+CARI-7A is the FAA's name for its program, which this software reproduces from public documents and the
 program's outputs. Agreement is with the program, not with measurements.
 
 It is built only from public material: the FAA documentation reports (AM-21/4, AM-21/5, AM-21/6, AM-19/04),
@@ -80,10 +80,10 @@ Status, version 0.2.9. Differences are against the FAA executable run on the sam
 | VCRMAP, E103, 10,000–45,000 ft | 5,256 | 0.0005 % | 0.0023 % | 0.0033 % |
 | random points, all 8 kinds, 1965–2026, storms, 10,000–60,000 ft | 175 | 0.0007 % | 0.0026 % | 0.0047 % |
 | random points, 2,000–8,000 ft | 46 | 0.0005 % | 0.0015 % | 0.0025 % |
-| GCR model 3 (Badhwar–O'Neill 2014), random points (own numerics) | 39 | 0.09 % | 0.29 % | 0.41 % |
-| GCR model 1 (ISO 15390 with sunspot modulation), Monte Carlo points 1958–2026, 0–60,000 ft (own numerics) | 12,000 | 0.10 % | 0.34 % | 1.3 % |
+| GCR model 3 (Badhwar–O'Neill 2014), random points (fallback numerics) | 39 | 0.09 % | 0.29 % | 0.41 % |
+| GCR model 1 (ISO 15390 with sunspot modulation), Monte Carlo points 1958–2026, 0–60,000 ft (fallback numerics) | 12,000 | 0.10 % | 0.34 % | 1.3 % |
 | flights, per-minute integration (BIG files) | 14 | 0.58 % | 1.03 % | 1.17 % |
-| flights, the program's own BIG sampling (`integrate_big_compat`) | 14 | 0.0004 % | 0.0011 % | 0.0012 % |
+| flights, the program's BIG sampling (`integrate_big_compat`) | 14 | 0.0004 % | 0.0011 % | 0.0012 % |
 | DEG per-minute rates | 25 | 0.001 % | 0.0023 % | 0.0028 % |
 | NASEM 2026, 10 published GCR-only scenarios (rerun from the report's inputs) | 10 | 0.00 % | 0.01 % | 0.01 % |
 
@@ -95,29 +95,29 @@ not measurements, and the report did not review this engine.
 
 ## Known gaps
 
-GCR model 2 and the angle-resolved options NVCR 1-3 are not implemented; GCR models 1, 3 and 5-7 use the
-engine's own numerics. `docs/METHODS.md` section 6 lists what is not reproduced; `calib/findings.md` lists every
-convention and how it was settled. The engine is not independent of CARI's own transport data: the MCNPX shower
+GCR model 2 and the angle-resolved options NVCR 1-3 are not implemented; GCR models 1, 3 and 5-7 use fallback
+numerics. `docs/METHODS.md` section 6 lists what is not reproduced; `calib/findings.md` lists every
+convention and how it was settled. The engine is not independent of CARI's transport data: the MCNPX shower
 tables are the FAA's.
 
 ## Space-weather feeds
 
-The program's own Kp and Forbush files end at the date of the package. `tools/spaceweather_update.py` keeps two
+The program's Kp and Forbush files end at the date of the package. `tools/spaceweather_update.py` keeps two
 feeds current for later dates (METHODS section 1b): the geomagnetic Kp index from GFZ Potsdam (CC BY 4.0), and an
 hourly Forbush factor from the Oulu neutron monitor. **The Forbush feed is off by default.** The Oulu station's data
 terms (https://cosmicrays.oulu.fi/readme.html) allow research, education and public non-commercial services and ask
 commercial users to contact the station manager first. No count data ship with this package; the script fetches
-them from Oulu into your own feed folder. The Forbush half runs only when you set `OPENCARI_FEED_FORBUSH=1`, and by
-setting it you accept Oulu's terms for your own use: fine for research and non-commercial services, not for a
+them from Oulu into your feed folder. The Forbush half runs only when you set `OPENCARI_FEED_FORBUSH=1`, and by
+setting it you accept Oulu's terms for your use: fine for research and non-commercial services, not for a
 commercial service without the station's agreement. The script prints the terms on every run with the switch on.
-A service that leaves it off still gets the program's own Forbush file up to its last date and, past it, a
+A service that leaves it off still gets the program's Forbush file up to its last date and, past it, a
 "no Forbush correction" warning on each result. The feed folder
 is `OPENCARI_FEED_DIR` (default `data/feed/`).
 
 ## Open solar inputs after the program's data
 
 `tools/openfeed_update.py` rebuilds both solar inputs from open data for the months after the program's data
-(METHODS section 1c): the monthly potential through the program's own count-to-potential curve, first from the
+(METHODS section 1c): the monthly potential through the program's count-to-potential curve, first from the
 Apatity neutron monitor through NMDB (the monitor the program itself reads; the Polar Geophysical Institute allows
 this use with credit to the Apatity NM station and the Institute), put on the program's scale by a gain worked out at
 run time from the package; then from the Mawson neutron monitor (Australian Antarctic Division, CC BY 4.0); then
@@ -131,7 +131,7 @@ feed headers say.
 The program holds its 2010 cutoff grid for every later date. The engine uses grids for 2015, 2020, 2025 and a 2030
 forecast instead (`data/derived/cutoff_grids/`, METHODS section 2a), made with the program's method in IGRF-14
 (International Association of Geomagnetism and Aeronomy, CC BY 4.0, https://doi.org/10.5281/zenodo.14012303) and
-anchored to the program's 2010 grid; our own 2010 grid matches the program's to 0.007 GV in the median. By 2025
+anchored to the program's 2010 grid; our 2010 grid matches the program's to 0.007 GV in the median. By 2025
 the field change moves the dose rate at 40,000 ft by 0.4 % in the median and up to 13.7 %. Results say which grid
 they used (`cutoff_source`). For the program's grids alone use `Engine(open_cutoffs=False)` or `faa_maps=True` in
 a request. `tools/cutoffs/` rebuilds the grids (needs numba; hours on many cores).

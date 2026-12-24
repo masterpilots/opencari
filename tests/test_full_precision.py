@@ -1,4 +1,4 @@
-"""The FAA compatibility mode against the program's own double-precision results (not only its 5 printed digits):
+"""The FAA compatibility mode against the program's double-precision results (not only its 5 printed digits):
 400 random LOC lines whose dose_ return values were recorded from CARI-7A 4.2.0 under gdb."""
 import json, os, pathlib
 import numpy as np

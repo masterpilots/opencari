@@ -19,7 +19,7 @@ Interpolation of D between the table nodes:
   Recipes spline the thesis cites); where the spline leaves the range of the two bracketing
   nodes it falls back to linear interpolation between them; held at the 1 TeV value above
   1 TeV (the program's EXT_FINAL=YES extension is a separate, tabulated term);
-* in depth (our own choice; the FAA rule is only partly identified, F-INTERP-X): natural cubic
+* in depth (our choice; the FAA rule is only partly identified, F-INTERP-X): natural cubic
   spline of ln D versus ln X through the nonzero nodes, evaluated once on a fine log-spaced
   depth grid; per point, linear interpolation of ln D on that grid. Depths above the 87-km
   node (0.0029411 g/cm2) hold the 87-km value.

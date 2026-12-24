@@ -10,7 +10,7 @@ Rules (thesis 6.6, user's guide, and the binary's long-form DEG output, finding 
 * for a BIG profile, climb from the origin elevation to the first en-route altitude takes the
   stated climb minutes; a later en-route altitude starts as a step at the beginning of its
   segment (as the binary does); descent to the destination elevation takes the stated descent
-  minutes. The binary's BIG mode samples climb and descent with its own quirks (F-BIG) and
+  minutes. The binary's BIG mode samples climb and descent with quirks (F-BIG) and
   gives totals 0.2-1.8 % above its DEG equivalent; this engine follows the DEG behavior.
 """
 from __future__ import annotations
@@ -52,7 +52,7 @@ class Airport:
     lat: float        # degrees, north positive
     lon: float        # degrees, east positive
     elev_ft: float
-    lat_prog: float | None = None   # the FAA program's own reading: whole seconds (tenths dropped), float32 terms
+    lat_prog: float | None = None   # the FAA program's reading: whole seconds (tenths dropped), float32 terms
     lon_prog: float | None = None
 
 
@@ -385,7 +385,7 @@ def integrate_profile(eng: Engine, prof: Profile, quantity='E103', particle=0,
                       overrides: Overrides | None = None, year=None, month=None, day=None, hour=None) -> FlightResult:
     """Per-minute integration of a profile: mid-minute sampling along WGS-84 geodesics at constant
     ground speed, altitude linear in time (the binary's DEG behavior; its BIG mode samples the
-    climb and descent differently and gives totals 0.2-1.8 % higher than its own DEG equivalent,
+    climb and descent differently and gives totals 0.2-1.8 % higher than its DEG equivalent,
     finding F-BIG). Date overrides replace the profile's date."""
     steps = []
     cum = 0.0
@@ -427,8 +427,8 @@ def integrate_profile(eng: Engine, prof: Profile, quantity='E103', particle=0,
 
 def integrate_big_compat(eng: Engine, prof: Profile, quantity='E103', particle=0,
                          overrides: Overrides | None = None) -> FlightResult:
-    """Opt-in reproduction of the FAA program's own BIG-mode sampling (findings F-BIG, from its DIAGNOSE point list,
-    4 Dec 2026; weights and airport reading from the program's own accumulation, captured 20 Dec 2026): ground speed
+    """Opt-in reproduction of the FAA program's BIG-mode sampling (findings F-BIG, from its DIAGNOSE point list,
+    4 Dec 2026; weights and airport reading from the program's accumulation, captured 20 Dec 2026): ground speed
     v = S / (climb/2 + cruise + descent/2); climb points at every minute k = 0..climb at distance k v/2 with altitude
     linear from the origin elevation to the first level; cruise points one per minute at climb_end + (k + 1.5) v; the
     last cruise point repeated once; descent points at every minute at v/2 from there with altitude linear down to the

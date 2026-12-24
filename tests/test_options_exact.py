@@ -1,4 +1,4 @@
-"""The program's optional settings and its Forbush rule against its own double-precision results (gdb):
+"""The program's optional settings and its Forbush rule against its double-precision results (gdb):
 superposition (S1), aircraft shielding (VEHICLE.DAT), NVCR=4 (vertical cutoff for the whole sky) and the hourly
 Forbush ratios above 1.3, which the program counts as 1."""
 import json, os, pathlib

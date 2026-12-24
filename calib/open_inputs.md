@@ -76,5 +76,5 @@ the Mawson cleaning is implemented in the engine (`openinputs.py`); first passes
     analyses at Apatity's grid point (public domain, AWS) reproduce the station roof load (monthly correlation 0.96,
     scale 0.833), so a current weather source exists.
   - Decision: not in the engine. Re-test each winter; add it if Apatity's winter errors return.
-- Model 1's sunspot input: NOAA SWPC's own sunspot number × 0.973 in place of SILSO. Model-1 dose 2016–2026
+- Model 1's sunspot input: NOAA SWPC's sunspot number × 0.973 in place of SILSO. Model-1 dose 2016–2026
   within 0.4 % median (polar 40,000 ft), 2.0 % p95. The constant is refitted yearly on the latest five years. Not wired in: model 1 is not the default.

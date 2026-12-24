@@ -73,7 +73,7 @@ _LINE_ENGINES: dict = {}
 
 
 def _engine_for(eng: Engine, gcr: int) -> Engine:
-    """The engine for a LOC line's own GCR model (C field), sharing the base engine's settings."""
+    """The engine for a LOC line's GCR model (C field), sharing the base engine's settings."""
     if gcr == eng.gcr_model or gcr not in (1, 2, 3, 4, 5, 6, 7):
         return eng
     key = (id(eng), gcr)

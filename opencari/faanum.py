@@ -1,4 +1,4 @@
-"""The FAA program's own numerics, reproduced (calib/exact/NOTES.md, 20 Dec 2026).
+"""The FAA program's numerics, reproduced (calib/exact/NOTES.md, 20 Dec 2026).
 
 Read from the routines of the CARI-7A 4.2.0 executable (a US Government work) and checked against it at run time
 with a debugger: per-call responses identical to 1e-15, point doses within the program's printed digits.
@@ -335,7 +335,7 @@ def ext_multipliers_reference(resp: Response, depth: float, flux: np.ndarray) ->
     """resp: the total-column response from ext_quantity(). EXT_FINAL = YES (hff_): the factor on each ion's last-bin contribution for the flux above the last bin.
     A power law fitted to the flux at grid points 90 and 100, normalized over the last two bins' midpoints; a
     response linear in energy from grid points 50 and 56 (slope weighted by 400 in the program); integrated from the
-    last bin's lower edge to infinity, divided by the bin's own flux x width; at least 1. Energies as the program
+    last bin's lower edge to infinity, divided by the bin's flux x width; at least 1. Energies as the program
     reads them back from its spectrum file (4 significant digits)."""
     D = resp.at_depth(depth)
     out = np.ones(N_ION)
@@ -409,7 +409,7 @@ def km_from_depth(depth: float, data_dir: str) -> float:
 # charge Z enters as Z protons and A - Z neutrons. The proton response is the hydrogen table at the ion's energy per
 # nucleon as the spectrum file gives it, round4(A E)/A; the neutron response is SHOWERS/nushower.dat at that energy
 # divided by A once more (the program divides twice; kept as the program does it). Bins, flux, pass band, sky and
-# constants are the ion's own.
+# constants are per ion.
 
 def _r4(a):
     return np.array([float('%.4g' % v) for v in a])

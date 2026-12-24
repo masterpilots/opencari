@@ -35,7 +35,7 @@ def main(argv=None):
         parser.add_argument('--data', default=default, help='folder with the FAA CARI-7A package files (SHOWERS, CUTOFFS, ...)')
         parser.add_argument('--no-ext', action='store_true', default=default, help='leave out the EXT_FINAL term (binary EXT_FINAL = NO!)')
         parser.add_argument('--faa', action='store_true', default=default,
-                            help="full compatibility with the FAA program: only its own files (cutoff grids held at 2010, Kp, Forbush, potentials, airport positions)")
+                            help="full compatibility with the FAA program: only its files (cutoff grids held at 2010, Kp, Forbush, potentials, airport positions)")
     ap = argparse.ArgumentParser(prog='opencari', description=f'opencari {__version__}: an open, independent implementation of the FAA\'s CARI-7A model')
     common(ap, None)
     sub_common = argparse.ArgumentParser(add_help=False)

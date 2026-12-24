@@ -4,8 +4,8 @@ Crewmembers (2026), Appendix F (inputs) and Table 4-6 (expected totals, whole mi
 
 The report's numbers are modeled ICRP 103 effective doses from the FAA program, rounded to whole uSv,
 not measurements, so the tolerance is loose: the engine's total, rounded, must be within 1 uSv of the
-table (the program's own value for DFW-MIA SC24 MAX, 5.58 uSv, rounds to 6 where the table prints 5, an
-11.6 % gap on a 5 uSv flight; the test allows up to 12 %). The tight check is against the binary's own
+table (the program's value for DFW-MIA SC24 MAX, 5.58 uSv, rounds to 6 where the table prints 5, an
+11.6 % gap on a 5 uSv flight; the test allows up to 12 %). The tight check is against the binary's
 outputs for the same profiles, stored next to the table values (tests/reference/nas2026.json): the
 engine's BIG-compatible integration must be within 0.5 % of the binary and the per-minute integration
 within 1 %."""

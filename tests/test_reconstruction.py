@@ -31,7 +31,7 @@ def test_join_at_1958():
     u_jan, src_jan, _ = hp.lookup(1958, 1)
     assert src == spectrum.SOURCE_RECON and src_jan == spectrum.SOURCE_TABLE and sg is not None
     assert abs(u_dec - u_jan) <= sg                         # the jump at the join is inside the stated scatter
-    # and smaller than the table's own month-to-month scatter right after the join
+    # and smaller than the table's month-to-month scatter right after the join
     m = [hp.monthly[(y, mo)] for y in range(1958, 1961) for mo in range(1, 13)]
     assert abs(u_dec - u_jan) < np.std(np.diff(m))
     assert hp.earliest() == (1951, 1) and len(hp.recon) == 84

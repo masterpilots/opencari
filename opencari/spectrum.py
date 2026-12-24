@@ -12,7 +12,7 @@ calib/findings.md, F-SPECTRUM); the ISO standard itself is not reproduced.
 
 The spectrum is evaluated on the fixed 100-point grid CARI uses: kinetic energy per nucleon
 E_n(i) = 0.01 * 10^(6 i / 99) GeV/n, i = 0..99, total energy A_Z * E_n. Flux units are
-nuclei per (m2 s sr GeV) as in the program's own spectrum files.
+nuclei per (m2 s sr GeV) as in the program's spectrum files.
 """
 from __future__ import annotations
 
@@ -258,7 +258,7 @@ class Bon14Spectrum:
 
     def latest(self) -> tuple[int, int]:
         """Last complete month of the phi series (the series' last entry is a mid-month value and the
-        NASA executable's own average for that month is wrong, see calib/findings.md F-BON14)."""
+        NASA executable's average for that month is wrong, see calib/findings.md F-BON14)."""
         t = float(self.phi_t[-1])
         y = int(t); m = int((t - y) * 12) + 1
         m = min(m, 12) - 1
@@ -299,7 +299,7 @@ class Bon14Spectrum:
 
 
 class Iso15390Spectrum:
-    """GCR model 1: the ISO 15390:2004 spectrum with its own sunspot-driven modulation (opencari/iso15390.py),
+    """GCR model 1: the ISO 15390:2004 spectrum with sunspot-driven modulation (opencari/iso15390.py),
     from the monthly sunspot file the program ships (SUNSPOTS/SN_m_tot_V20.csv) and its cycle table
     (GCR_MODELS/ISSTMNX.DAT, MONTHLY.TXT). Like the program, the
     spectrum is evaluated once per month, at the 15th, on the program's energy grid."""

@@ -6,7 +6,7 @@ public FAA package (`cari_7Aexe.zip`, SHA-256 `6e330e8b...3cf0cf`, Linux executa
 diagnostic file `DIAGNOSE/DIAGDAP.DAT` prints, for every ion Z and spectrum bin e, the response
 `ftdcc`, the cumulative dose and the primary flux. Nothing here comes from FAA source code; all of
 it is program output or published FAA documentation. Status: **settled** (rule reproduces the
-binary to the stated precision), **approximated** (our own documented scheme; residual stated),
+binary to the stated precision), **approximated** (our documented scheme; residual stated),
 **derived** (a numerical table taken from program output), **unexplained**.
 
 ## F-ENERGY-AXIS: shower-table energies are total kinetic energy — settled
@@ -124,7 +124,7 @@ from the two sides to 1–4 % (near-C1, not C1). Some halves are exactly linear 
 (a fallback, seen where a cubic would overshoot). No single rule matched better than 0.08 % rms
 at 100 GeV (7-node not-a-knot spline in X) and none matched the 1 GeV column: tested global and
 windowed natural/not-a-knot/clamped splines, Lagrange 3–5 point stencils, pchip, Akima, in X,
-ln X, sqrt X and altitude, for D and ln D. Question for the FAA. The engine keeps its own depth
+ln X, sqrt X and altitude, for D and ln D. Question for the FAA. The engine keeps its depth
 spline (ln D versus ln X, natural, 400-point fine grid) and reports the residual against the
 binary in docs/VALIDATION.md.
 
@@ -159,7 +159,7 @@ minute at v/2 from there with altitude linear down to the destination elevation 
 lands v/2 beyond the destination). Every point weighs one minute except the climb's last point,
 which the program drops (its total equals Σ rates − rate(top of climb), 0.004 % on EXAMPLE.BIG).
 Implemented as `flight.integrate_big_compat` (opt-in); `integrate_profile` keeps the better
-per-minute DEG-style integration, which the program's own DEG mode reproduces to 0.2 %.
+per-minute DEG-style integration, which the program's DEG mode reproduces to 0.2 %.
 
 ## F-BON14: GCR model 3 (Badhwar-O'Neill 2014) — reproduced through the NASA executable, 4 Dec 2026
 CARI-7A calls the NASA BON2014 executable (shipped in the package, 32-bit Linux; it runs with

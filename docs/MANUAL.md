@@ -29,7 +29,7 @@ BIG, `.DAT` with per-minute rates for DEG) in the program's format, so existing 
 it.
 
 **Full compatibility with the FAA program.** `--faa` (library: `Engine(data, compat='faa')`) gives the program's
-own results: only its own files are used, so the cutoff grids stay at the 2010 map for later dates, Kp, Forbush and
+results: only its files are used, so the cutoff grids stay at the 2010 map for later dates, Kp, Forbush and
 heliocentric-potential values come only from its tables (no feeds after them, no reconstruction before them), and
 airport positions are those of its AIRPORTS.DAT, errors included. Every departure from the program that the engine
 offers (open cutoff grids, feeds, airport corrections, and any added later) is switched off in this mode, and the
@@ -81,7 +81,7 @@ open-estimate months (METHODS §1a, §1c); for dated runs `kp_source`, `forbush_
 `override`) and `forbush_hours` (METHODS §1b, §1c), and
 `cutoff_source` (`faa-grid`, `open-computed` or `open-forecast`: the program's cutoff grids or, after 2010, the open grids for the
 current field; `Overrides(faa_maps=True)` keeps the program's grids, METHODS §2a), `provisional` (True when the hour used GFZ's nowcast Kp or a provisional Forbush hour, Oulu's or Mawson's: the dose may change
-slightly once the definitive values are published, about a month later; the program's own files and the
+slightly once the definitive values are published, about a month later; the program's files and the
 definitive feed are final). A `FlightResult` carries the same: `kp_source` and `forbush_source` (the least
 settled source met along the flight), `provisional` and `provisional_minutes`.
 
@@ -101,7 +101,7 @@ profiles = flight.parse_big(open('x.BIG').read(), airports)           # list of 
 prof = flight.parse_deg(open('x.DEG').read())                          # one Profile
 res = flight.integrate_profile(eng, prof, quantity='E103')              # per-minute, mid-minute
 res.dose, res.unit, res.steps                                           # steps: (t, lat, lon, depth, rate, cumulative)
-resc = flight.integrate_big_compat(eng, prof)                           # the program's own BIG sampling
+resc = flight.integrate_big_compat(eng, prof)                           # the program's BIG sampling
 ```
 
 Build a profile yourself with `flight.Profile(name, year, month, day, hour, waypoints=[Waypoint(lat,
@@ -132,12 +132,12 @@ protons, π+, π−, d, t, ³He, α, Li … Fe). Flight doses are the rate × ti
 ## 5. Accuracy and limits (what to tell users)
 
 - At flight levels the engine reproduces CARI-7A 4.2.0 to 0.1 % (median) and 0.3 % (95th
-  percentile), both for points and for per-minute flight integrations; the program's own BIG
+  percentile), both for points and for per-minute flight integrations; the program's BIG
   totals to 0.5 % (1.2 % worst), because its BIG mode samples the climb and descent differently.
 - Below the 918 g/cm² node (about 3,000 ft) the program replaces its tables by an exponential
   attenuation with a 190.44 g/cm² length; the engine does the same (0.3 % there).
 - `sigma` is the program's convention (50 % per spectrum datum combined in quadrature, about
-  6 % of the dose), not an accuracy; the FAA's own validations put the model within 18–33 % of
+  6 % of the dose), not an accuracy; the FAA's validations put the model within 18–33 % of
   measurements.
 - The physics (MCNPX shower tables, ISO spectrum, cutoff grids) is the FAA's; the engine is
   numerically equivalent to the program, not more accurate.
@@ -169,7 +169,7 @@ The HTTP service (`python3 -m opencari.service --host 127.0.0.1 --port 8790`, be
 | route | body / query | answer |
 |---|---|---|
 | `GET /health` | – | mode, versions, pending comparisons, FAA errors, `no_reference` (requests before 1958, skipped, not failures), last 7 days of counts |
-| | | (the feed's own status is `$OPENCARI_FEED_DIR/feed_status.json`) |
+| | | (the feed's status is `$OPENCARI_FEED_DIR/feed_status.json`) |
 | `POST /point` | `{lat, lon, alt_ft|alt_km|depth, year, month, day?, hour?|ut_hour?, quantity?, particle?, kp?, rv?, forbush?, detail?}` | `{value, unit, quantity, source, potential_source, kp_source?, forbush_source?, provisional?, warnings?, potential_sigma_mv?, value_range?, depth, rapp, U_mv, forbush, kp, ext, ...}` |
 | `POST /points` | `{points: [...]}` (≤ 20,000) | `{results: [...]}` |
 | `POST /flight` | `{name?, origin?, destination?, year, month, day?, hour?|ut_hour?, quantity?, waypoints: [{lat, lon, alt_ft, t_min}], steps?}` | `{dose, unit, quantity, source, minutes, potential_source, kp_source?, forbush_source?, provisional?, provisional_minutes?, dose_range?, warnings?, steps?}` |

@@ -1,6 +1,6 @@
 """OpenCARI public API: the engine for other people's software, with API keys, daily quotas and limits.
 
-A separate process from the application's own service (opencari.service), so outside traffic cannot slow it.
+A separate process from the application's service (opencari.service), so outside traffic cannot slow it.
 No FAA program runs behind it (the comparison with the program is the application service's job).
 Standard library only.
 
@@ -119,7 +119,7 @@ class Keys:
         with self.lock:
             self._today()
             now = time.monotonic()
-            rate = float(rec.get('rate', RATE_PER_S))      # a key may carry its own rate (the website's gateway key)
+            rate = float(rec.get('rate', RATE_PER_S))      # a key may carry a separate rate (the website's gateway key)
             burst = float(rec.get('burst', BURST))
             tok, last = self.buckets.get(rec['id'], [burst, now])
             tok = min(burst, tok + (now - last) * rate)
@@ -186,7 +186,7 @@ def options() -> dict:
                 '2010': 'the FAA program\'s grids, held at 2010 for later dates (matches CARI-7A 4.2.0)'}},
             'mode': {'default': 'current', 'values': {
                 'current': 'this engine with the updates listed here',
-                'faa': 'full compatibility with the FAA program CARI-7A 4.2.0: only its own files (cutoff grids held at '
+                'faa': 'full compatibility with the FAA program CARI-7A 4.2.0: only its files (cutoff grids held at '
                        '2010, its Kp, Forbush and solar-potential tables, its airport positions) and none of the options below'}},
             'storm': {'default': 'program', 'values': {
                 'program': 'the Kp storm correction as CARI-7A prints and runs it (Copeland 2020, eq. 8)',

@@ -33,7 +33,7 @@ def month_ratio(s):
 def goes_ratio():
     g15 = pd.read_csv(GOES / 'goes15_hepad_hourly_ratio.csv', index_col=0, parse_dates=True).P11_FLUX
     parts = []
-    for sat in ('goes16', 'goes19'):                       # each satellite normalized on its own, then averaged where both run
+    for sat in ('goes16', 'goes19'):                       # each satellite normalized separately, then averaged where both run
         s = pd.read_csv(GOES / f'sgps_hourly_{sat}.csv', index_col=0, parse_dates=True)
         s = s.groupby(level=0)[['x', 'y']].mean().mean(axis=1)
         parts.append(month_ratio(s[s.index >= '2020-01-01']))
@@ -46,7 +46,7 @@ def extra(idx, live):
     g = goes_ratio().reindex(idx)
     mh = mawson_bom.hourly()
     m = month_ratio(mh.c).reindex(idx)
-    mu = month_ratio(mh.u).reindex(idx)                     # raw counts and pressure: the function may learn its own correction
+    mu = month_ratio(mh.u).reindex(idx)                     # raw counts and pressure: the function may learn a correction
     G['maw_u'] = mu
     G['maw_p'] = (mh.p - mh.p.groupby(mh.p.index.to_period('M')).transform('mean')).reindex(idx)
     G['maw_p24'] = G.maw_p.rolling(24, min_periods=8).mean()

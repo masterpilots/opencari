@@ -1,8 +1,8 @@
-# Reading the FAA program's own routines (20 Dec 2026)
+# Reading the FAA program's routines (20 Dec 2026)
 
 The Linux CARI-7A 4.2.0 executable is not stripped: its routine names are visible (dose_, shows_, ftd_, kcspline_,
 tdspline_, structures_, hff_, pshows_, nshows_, ...). It is a US Government work; we read its routines (decompiler:
-angr; runtime values: gdb on a LOC run) to reproduce the same numbers, and write our own code. Nothing is copied.
+angr; runtime values: gdb on a LOC run) to reproduce the same numbers, and write our code. Nothing is copied.
 
 Tools: /tmp/dec/dec.py (angr decompile by symbol), /tmp/gd/run/{cap,kc,dump}.py (gdb captures). Scripts here.
 
@@ -96,7 +96,7 @@ Result: 4,000 random points: median |d| 1.1e-15, max 2.9e-10; 400 (tests/referen
 The 100,000-point Monte Carlo set found 3 points (of 100,000) off by 36 % to 178 %, all at hours whose FORBUSH.DAT
 ratio is above 1.3 (ground-level enhancements: 29 Sep 1989, 6 and 8 Aug 2014). The program uses no hourly ratio
 above 1.3: such an hour counts as 1, both as an hourly factor and inside the daily mean of 24. Bracketed on the
-file's own values: 1.2999 (1960-11-13 00 UT) is applied, 1.3035 (1984-02-16 09 UT) is not; no file value equals
+file's values: 1.2999 (1960-11-13 00 UT) is applied, 1.3035 (1984-02-16 09 UT) is not; no file value equals
 1.3000, so > and >= cannot be told apart. 48 file hours on 14 days are affected (1960, 1984, 1989, 2005, 2006,
 2014, 2019); none is a date used in the paper. spaceweather._gle applies the rule to the file and to the feeds.
 Checked under gdb on 21 hourly and 5 daily points: max 4.4e-15. Test: tests/test_options_exact.py.

@@ -2,7 +2,7 @@
 """Keep the Kp and Forbush feeds current (METHODS §1b). Run daily from any scheduler.
 
 Writes to the feed folder only (OPENCARI_FEED_DIR, default <package>/data/feed): kp_feed.txt, forbush_feed.txt,
-feed_status.json and the raw caches kp_gfz.json / oulu_hourly.json. The program's own files are never touched; the
+feed_status.json and the raw caches kp_gfz.json / oulu_hourly.json. The program's files are never touched; the
 engine reads them first and the feed only for later dates.
 
 Kp: GFZ Helmholtz Centre for Geosciences, Potsdam, JSON web service (CC BY 4.0; Matzka et al. 2021,
@@ -12,7 +12,7 @@ Forbush: Oulu neutron monitor (Sodankyla Geophysical Observatory, University of 
     (full months: F; the running month: its mean so far, P = provisional, recomputed on every run). Hours with a count
     at or below half the month's median are gaps. Oulu's data terms allow research and public non-commercial use and
     ask commercial users to contact the station. The Forbush part is off by default and runs only with
-    OPENCARI_FEED_FORBUSH=1. Whoever sets it accepts Oulu's terms for their own use: research, education and public
+    OPENCARI_FEED_FORBUSH=1. Whoever sets it accepts Oulu's terms for their use: research, education and public
     non-commercial services without more; commercial use only with the station's agreement. A commercial service
     leaves it off (the engine then reports no Forbush correction past the FAA file's last date, with a warning).
     The script prints the terms every time it runs with the switch on (docs/PROVENANCE.md).
@@ -90,7 +90,7 @@ def update_kp(feed: pathlib.Path, now: dt.datetime, status: dict, since: dt.date
 OULU_TERMS = ("Forbush feed ON: this fetches Sodankyla Geophysical Observatory (University of Oulu) neutron-monitor data "
               "from https://cosmicrays.oulu.fi. Oulu's terms: research, education and public non-commercial services; "
               "for commercial use contact the station manager first. Acknowledge the observatory and the web site in "
-              "any use. By enabling OPENCARI_FEED_FORBUSH=1 you accept these terms for your own use.")
+              "any use. By enabling OPENCARI_FEED_FORBUSH=1 you accept these terms for your use.")
 
 
 def update_forbush(feed: pathlib.Path, now: dt.datetime, status: dict, since: dt.datetime | None = None):

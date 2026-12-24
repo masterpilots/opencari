@@ -1,5 +1,5 @@
 """Reconstruct the program's heliocentric potential U (MV) for 1951-1957 from the published neutron-monitor
-modulation potential of Usoskin et al. (2017), calibrated to the program's own table over their overlap.
+modulation potential of Usoskin et al. (2017), calibrated to the program's table over their overlap.
 
 Input : data/derived/usoskin2017_phi_monthly.csv (phi, Vos & Potgieter 2015 LIS; see the file header for the source)
         SOLARMOD/MV-DATES.L99 from the program's data folder (OPENCARI_DATA), 1958-01 onward
@@ -96,7 +96,7 @@ lines += ['', f'The era bias moves from −7/+9 MV inside the fit years to +23/+
 U_dec = rows[-1][2]; U_jan = hp.monthly[(1958, 1)]
 m = [hp.monthly[(yy, mm)] for yy in range(1958, 1961) for mm in range(1, 13)]; d = np.diff(m)
 lines += [f'Reconstructed 1957-12: {U_dec} ± {rows[-1][3]} MV (phi {rows[-1][4]}); the program\'s 1958-01: {U_jan:.0f} MV. '
-          f'Jump {U_dec - U_jan:+.0f} MV, inside the stated sigma and well inside the table\'s own month-to-month scatter in '
+          f'Jump {U_dec - U_jan:+.0f} MV, inside the stated sigma and well inside the table\'s month-to-month scatter in '
           f'1958-1960 (rms {d.std():.0f} MV, largest {abs(d).max():.0f} MV). Reconstructed 1957 mean {np.mean([r[2] for r in rows if r[0] == 1957]):.0f} MV '
           f'against the program\'s 1958 yearly value {hp.yearly.get(1958, float("nan")):.0f} MV.', '',
           '## The reconstructed months', '', '| year | Jan | Feb | Mar | Apr | May | Jun | Jul | Aug | Sep | Oct | Nov | Dec | sigma |',

@@ -53,4 +53,4 @@ def test_cli_flag_keeps_faa_airports(tmp_path):
     import inspect
     src = inspect.getsource(cli)
     assert "faa_raw=a.faa_airports or a.faa" in src and "compat='faa' if a.faa else None" in src
-    assert flight.Airports(DATA, faa_raw=True)['LECO'].lon > -2.0      # the file's own digit error kept with --faa-airports
+    assert flight.Airports(DATA, faa_raw=True)['LECO'].lon > -2.0      # the file's digit error kept with --faa-airports

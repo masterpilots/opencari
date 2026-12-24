@@ -17,8 +17,8 @@ Only months after the FAA package's data are written; the engine reads the packa
 Sources (all usable commercially, with credit):
   Apatity neutron monitor, Polar Geophysical Institute, through NMDB (www.nmdb.eu): hourly counts corrected for
     pressure and efficiency (NEST, revised/original table). The station allows this use with credit to the Apatity NM
-    station and the Polar Geophysical Institute (written permission, 9 Dec 2026). The program's own Forbush file reads the
-    same monitor on its own scale; the monthly gain to that scale is the median ratio over the package's last
+    station and the Polar Geophysical Institute (written permission, 9 Dec 2026). The program's Forbush file reads the
+    same monitor on its scale; the monthly gain to that scale is the median ratio over the package's last
     months, worked out at run time from the package (no FAA data is stored here).
   Mawson neutron monitor, Australian Antarctic Division (CC BY 4.0), day files from the Bureau of Meteorology
     World Data Centre: https://downloads.sws.bom.gov.au/wdc/wdc_cosray/data/MAW/<year>/
@@ -255,7 +255,7 @@ def main(argv=None):
     cache = feed / 'openfeed_cache'
     cache.mkdir(exist_ok=True)
     today = dt.datetime.now(dt.timezone.utc).date()
-    hp = spectrum.HeliocentricPotentials(a.data, open_feed=False)   # the table alone: the feed's own months are rewritten
+    hp = spectrum.HeliocentricPotentials(a.data, open_feed=False)   # the table alone: the feed's months are rewritten
     ly, lm = hp.latest()
     first = (ly + (lm == 12), 1 if lm == 12 else lm + 1)
     if a.first:

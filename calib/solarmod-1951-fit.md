@@ -27,7 +27,7 @@ The era bias moves from −7/+9 MV inside the fit years to +23/+30 MV in 1996-20
 
 ## The join at January 1958
 
-Reconstructed 1957-12: 1193 ± 44 MV (phi 1046); the program's 1958-01: 1151 MV. Jump +42 MV, inside the stated sigma and well inside the table's own month-to-month scatter in 1958-1960 (rms 103 MV, largest 340 MV). Reconstructed 1957 mean 984 MV against the program's 1958 yearly value 1084 MV.
+Reconstructed 1957-12: 1193 ± 44 MV (phi 1046); the program's 1958-01: 1151 MV. Jump +42 MV, inside the stated sigma and well inside the table's month-to-month scatter in 1958-1960 (rms 103 MV, largest 340 MV). Reconstructed 1957 mean 984 MV against the program's 1958 yearly value 1084 MV.
 
 ## The reconstructed months
 

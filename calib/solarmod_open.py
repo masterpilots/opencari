@@ -3,7 +3,7 @@
 Candidates (each a monthly regressor, fitted to the FAA table on calibration years and tested on held-out years):
   ACE    NASA ACE/CRIS daily galactic heavy-ion fluxes (C to Ni, all energy bands), US government work, 1997 on
          (izw1.caltech.edu/ACE/ASC/DATA/level2/cris/cris_data_1day.hdf)
-  SSN    NOAA SWPC's own observed sunspot number (services.swpc.noaa.gov/json/solar-cycle/swpc_observed_ssn.json),
+  SSN    NOAA SWPC's observed sunspot number (services.swpc.noaa.gov/json/solar-cycle/swpc_observed_ssn.json),
          US government work, 1996 on; lagged and smoothed windows, since cosmic rays trail the Sun by months
   AUS    Mawson and Kingston neutron monitors (University of Tasmania / Australian Antarctic Division; CC BY 4.0 at
          the AADC), monthly mean count rates

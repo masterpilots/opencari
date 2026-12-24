@@ -46,7 +46,7 @@ from . import flight as fl
 from . import spectrum
 from .engine import Overrides
 
-# the HTTP wrapper's own version; the engine version (/health "version") is separate, and a change to it makes the
+# the HTTP wrapper's version; the engine version (/health "version") is separate, and a change to it makes the
 # site redo every stored leg, so wrapper changes never touch it
 SERVICE_VERSION = 'svc-2026.12.11'
 

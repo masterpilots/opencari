@@ -1,4 +1,4 @@
-"""The program's own numerics (opencari/faanum.py): point doses against the FAA program, with EXT_FINAL=NO and with the
+"""The program's numerics (opencari/faanum.py): point doses against the FAA program, with EXT_FINAL=NO and with the
 default EXT_FINAL=YES (the hff_ term above the last energy bin), where the response, spectrum, integration and that
 term are reproduced exactly (calib/exact/NOTES.md). Same 400 random points in both references."""
 import json, os, pathlib

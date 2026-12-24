@@ -70,7 +70,7 @@ class Result:
     def provisional(self) -> bool:
         """True when a dated-hour input came from a feed value that its source may still revise: GFZ's
         nowcast Kp (replaced by the definitive value about a month later) or a provisional Forbush
-        hour (Oulu, Apatity or Mawson). The program's own files and the definitive feed are final; recompute once this is False.
+        hour (Oulu, Apatity or Mawson). The program's files and the definitive feed are final; recompute once this is False.
         An open-estimate potential is never final in that sense: see potential_source and potential_sigma."""
         return self.kp_source == 'feed-nowcast' or self.forbush_source in ('feed-provisional', 'feed-open-provisional')
 
@@ -125,7 +125,7 @@ class ExtFinalTable:
 class Engine:
     def __init__(self, data_dir, cache_dir=None, derived_dir=None, ext_final: bool = True, gcr_model: int = 4,
                  open_cutoffs: bool = True, compat: str | None = None, spectrum_file=None, numerics: str = 'faa'):
-        """compat='faa': full compatibility with the FAA program. Only the program's own files are used: its cutoff
+        """compat='faa': full compatibility with the FAA program. Only the program's files are used: its cutoff
         grids (held at 2010), its Kp, Forbush and heliocentric-potential tables with no feeds or reconstructions after
         or before them, and (through flight.Airports(faa_raw=True)) its airport positions. Every departure from the
         program that the engine offers must be switched off by this mode."""
@@ -194,7 +194,7 @@ class Engine:
         return faanum.Response(self.tabs, quantity, particle)
 
     def _faa_numerics(self) -> bool:
-        """The program's own numerics (faanum) are used for GCR model 4 when the FAA executable that holds the LIS
+        """The program's numerics (faanum) are used for GCR model 4 when the FAA executable that holds the LIS
         parameters is in the data folder; otherwise the engine's earlier approximations (F-INTERP, F-SPECTRUM)."""
         return self.numerics == 'faa' and self.gcr_model == 4 and faanum.lis_parameters(str(self.data_dir)) is not None
 

@@ -2,7 +2,7 @@
 NGS's GPNHRI (Vincenty's inverse with Helmert's series, iteration limit 8, tolerance 5e-14) for the distance and the
 initial azimuth, and NGS's DIRCT1 inside FORWARD (Vincenty's direct, tolerance 5e-14) for each point, on the GRS 80
 ellipsoid the program carries (a = 6378137 m, f = 0.0033528106811836675). Both are public-domain NGS algorithms
-(Vincenty, 1975); the engine's own geodesic.py stays the default outside the FAA compatibility mode."""
+(Vincenty, 1975); the engine's geodesic.py stays the default outside the FAA compatibility mode."""
 from __future__ import annotations
 
 import math

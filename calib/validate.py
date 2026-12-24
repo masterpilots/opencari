@@ -22,7 +22,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument('--grid', default='./grid-runs', help='folder with the author\'s GRID and VCRMAP program runs')
 a = ap.parse_args()
 DATA = pathlib.Path(os.environ.get('OPENCARI_DATA', refbin.PKG))
-eng = opencari.Engine(DATA, compat='faa')               # validation is against the program: its own files only
+eng = opencari.Engine(DATA, compat='faa')               # validation is against the program: its files only
 eng_noext = opencari.Engine(DATA, ext_final=False, compat='faa')
 L = []
 

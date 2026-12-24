@@ -37,7 +37,7 @@ from .engine import Engine, Overrides, Result
 from . import faabin
 from . import flight as fl
 
-DEFAULT_TOLERANCE = 0.02        # 2 % relative; the engine's own validation is within 0.2 % at cruise
+DEFAULT_TOLERANCE = 0.02        # 2 % relative; the engine's validation is within 0.2 % at cruise
 FAA_FIRST_MONTH = (1958, 1)     # the program has no solar modulation before this: no reference for earlier dates
 
 
@@ -480,7 +480,7 @@ class DualBackend:
         return 0
 
     def _past_table(self, year: int, month: int) -> bool:
-        """A month after the program's own potential table: ours is an open estimate there and the program only
+        """A month after the program's potential table: ours is an open estimate there and the program only
         repeats its last month, so there is nothing to compare (METHODS section 1c); counted as no reference."""
         hp = getattr(getattr(getattr(self.ours, 'engine', None), 'spec', None), 'hp', None)
         if hp is None or not hasattr(hp, 'latest_table'):

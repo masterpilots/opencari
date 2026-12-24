@@ -1,7 +1,7 @@
 # Data acknowledgments (wording to show wherever the dose uses these sources)
 
 Wording to show wherever the dose uses these sources. Oulu's wording is to be confirmed with the station (see
-PROVENANCE.md); the others are the providers' own requested forms.
+PROVENANCE.md); the others are the providers' requested forms.
 
 **Kp index.** Geomagnetic Kp index: GFZ Helmholtz Centre for Geosciences, Potsdam (Matzka, J., Stolle, C., Yamazaki, Y.,
 Bronkalla, O., Morschhauser, A., 2021, The geomagnetic Kp index and derived indices of geomagnetic activity, Space

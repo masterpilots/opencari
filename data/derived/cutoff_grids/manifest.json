@@ -1,7 +1,7 @@
 {
  "about": "Open effective vertical cutoff rigidity grids at 20 km (GV), 1x1 degree, lat -89..89, lon 0..359 E, for epochs after the FAA program's last grid (IGRF2010). Read by opencari.geomag.CutoffGrids after 2010 (METHODS section 2a).",
  "method": "Reverse trajectory tracing through the internal geomagnetic field (IGRF-14), vertical incidence at 20 km, effective cutoff = upper cutoff minus the allowed bands of the penumbra, 0.01 GV scan (after Shea, Smart & McCracken 1965 and Smart & Shea, reprinted as Appendix A of DOT/FAA/AM-19/04); smoothed as described for the FAA 2010 grid (5-point running mean in longitude, then 3-point in latitude). Tools: tools/cutoffs/.",
- "anchoring": "Each grid is the FAA IGRF2010 grid plus (our grid for the epoch minus our grid for 2010), so the engine is continuous at 2010 and only the field change since 2010 is added. Our own 2010 grid (reference settings) matches the FAA grid over all 64,440 cells to a median |dRc| of 0.007 GV, 0.052 GV at the 95th percentile, 0.17 GV at most.",
+ "anchoring": "Each grid is the FAA IGRF2010 grid plus (our grid for the epoch minus our grid for 2010), so the engine is continuous at 2010 and only the field change since 2010 is added. Our 2010 grid (reference settings) matches the FAA grid over all 64,440 cells to a median |dRc| of 0.007 GV, 0.052 GV at the 95th percentile, 0.17 GV at most.",
  "settings": {
   "epochs_2015_2030": "fast (RK4 step 0.10 gyroradius, 8,000-step cap)",
   "epoch_2010": "reference (0.05, 40,000)"

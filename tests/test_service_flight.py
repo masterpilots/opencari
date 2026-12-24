@@ -45,7 +45,7 @@ def test_kp_quality_mixed_takes_the_weakest(svc):
     # departs 2024-10-31 22 UT (definitive in the program's file), lands after midnight, in November (nowcast era)
     c, a = flight(svc, 2024, 10, 31, 22)
     assert c == 200 and a['kp_quality'] == 'nowcast'
-    assert a['provisional'] is False               # the program's own file is final: never provisional
+    assert a['provisional'] is False               # the program's file is final: never provisional
 
 
 def test_monthly_flight_has_no_kp_quality(svc):

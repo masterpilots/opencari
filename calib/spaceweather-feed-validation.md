@@ -1,6 +1,6 @@
 # Kp and Forbush feeds: validation against the program's files
 
-4 Dec 2026, 8:45–9:30 PM EST (5 Dec, 01:45–02:30 UTC). Scripts: `calib/validate_spaceweather_kp.py`, `calib/validate_spaceweather_forbush.py`. The program's files end on 31 Jul 2026 (KP_INDEX.TXT, FORBUSH.DAT); from 1 Aug 2026 the engine reads the feed files that `tools/spaceweather_update.py` writes (METHODS §1b). Nothing here is a certification; it is the agreement of the open sources with the program's own data over the overlap.
+4 Dec 2026, 8:45–9:30 PM EST (5 Dec, 01:45–02:30 UTC). Scripts: `calib/validate_spaceweather_kp.py`, `calib/validate_spaceweather_forbush.py`. The program's files end on 31 Jul 2026 (KP_INDEX.TXT, FORBUSH.DAT); from 1 Aug 2026 the engine reads the feed files that `tools/spaceweather_update.py` writes (METHODS §1b). Nothing here is a certification; it is the agreement of the open sources with the program's data over the overlap.
 
 ## Kp: GFZ Potsdam definitive index vs KP_INDEX.TXT
 
